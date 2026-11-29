@@ -10,3 +10,11 @@ describe("cron routes", () => {
     expect(res2.status).toBe(401);
   });
 });
+
+import { GET as digest } from "@/app/api/cron/digest/route";
+describe("digest cron route", () => {
+  it("rejects missing secret", async () => {
+    process.env.CRON_SECRET = "s3cret";
+    expect((await digest(new Request("http://x/api/cron/digest"))).status).toBe(401);
+  });
+});

@@ -1,5 +1,5 @@
 import type { OSBill } from "@/lib/openstates/types";
-import { filterTerms } from "@/db/schema";
+import { filterTerms, bills } from "@/db/schema";
 import type { DB } from "@/db/types";
 
 export const osBill = (id: string, title: string, jurisdiction = "Ohio", over: Partial<OSBill> = {}): OSBill => ({
@@ -34,3 +34,16 @@ export function fakeClient(data: Record<string, OSBill[] | Error>) {
     },
   };
 }
+
+export const sampleBill = (over: Partial<typeof bills.$inferInsert> = {}) => ({
+  id: "ocd-bill/1",
+  jurisdiction: "Ohio",
+  session: "136",
+  identifier: "HB 1",
+  title: "Election bill",
+  introducedDate: "2027-01-05",
+  openstatesUrl: "https://openstates.org/oh/bills/136/HB1/",
+  matchedTerms: ["election"],
+  ...over,
+});
+
