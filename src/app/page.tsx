@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getDb } from "@/db/client";
-import { listBills, listStates, filtersFromParams, PAGE_SIZE } from "@/lib/bills/query";
+import { listBills, listStates, listYears, filtersFromParams, PAGE_SIZE } from "@/lib/bills/query";
 import { Header } from "@/components/Header";
 import { stateCode } from "@/lib/states";
 
@@ -13,7 +13,7 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const f = filtersFromParams(params);
   const db = getDb();
-  const [{ rows, total, newThisWeek }, states] = await Promise.all([listBills(db, f), listStates(db)]);
+  const [{ rows, total, newThisWeek }, states, years] = await Promise.all([listBills(db, f), listStates(db), listYears(db)]);
   const page = f.page ?? 1;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const pageHref = (p: number) => {
@@ -22,7 +22,7 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
     q.set("page", String(p));
     return `/?${q}`;
   };
-  const filtered = Boolean(f.state || f.q || f.introducedFrom || f.introducedTo || f.showHidden || f.newOnly);
+  const filtered = Boolean(f.state || f.year || f.q || f.introducedFrom || f.introducedTo || f.showHidden || f.newOnly);
 
   return (
     <>
@@ -43,6 +43,13 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
             <select name="state" defaultValue={f.state ?? ""} className="rounded border border-rule bg-white px-2 py-1.5">
               <option value="">All states</option>
               {states.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-slate">Year introduced</span>
+            <select name="year" defaultValue={f.year ? String(f.year) : ""} className="rounded border border-rule bg-white px-2 py-1.5">
+              <option value="">All years</option>
+              {years.map((y) => <option key={y} value={y}>{y}</option>)}
             </select>
           </label>
           <label className="flex flex-col gap-1">

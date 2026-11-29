@@ -10,7 +10,7 @@ describe("seedIfEmpty", () => {
     expect(await seedIfEmpty(db)).toBe(true);
     const n = (await db.select().from(filterTerms)).length;
     expect(n).toBeGreaterThan(STARTING_INCLUDE_TERMS.length);
-    await db.delete(filterTerms).where(eq(filterTerms.term, "county clerk"));
+    await db.delete(filterTerms).where(eq(filterTerms.term, "recount"));
     expect(await seedIfEmpty(db)).toBe(false);
     expect((await db.select().from(filterTerms)).length).toBe(n - 1);
   });

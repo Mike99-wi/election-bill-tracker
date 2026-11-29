@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { createTestDb } from "../helpers/testDb";
 import { sampleBill } from "../helpers/factories";
 import { bills } from "@/db/schema";
-import { listBills, getBill, filtersFromParams } from "@/lib/bills/query";
+import { listBills, getBill, filtersFromParams, listYears } from "@/lib/bills/query";
 import type { DB } from "@/db/types";
 
 const NOW = new Date("2027-01-10T15:00:00Z");
@@ -58,8 +58,20 @@ describe("listBills", () => {
     expect(await getBill(db, "missing")).toBeNull();
   });
   it("filtersFromParams parses and ignores junk", () => {
-    expect(filtersFromParams({ state: "Ohio", hidden: "1", new: "1", from: "bad", to: "2027-01-02", page: "-3" })).toEqual({
-      state: "Ohio", showHidden: true, newOnly: true, introducedFrom: undefined, introducedTo: "2027-01-02", q: undefined, page: 1,
+    expect(filtersFromParams({ state: "Ohio", hidden: "1", new: "1", from: "bad", to: "2027-01-02", page: "-3", year: "2026" })).toEqual({
+      state: "Ohio", showHidden: true, newOnly: true, introducedFrom: undefined, introducedTo: "2027-01-02", q: undefined, page: 1, year: 2026,
     });
+    expect(filtersFromParams({ year: "abc" }).year).toBeUndefined();
+  });
+  it("filters by year introduced", async () => {
+    const db = await createTestDb();
+    await seed(db);
+    expect((await listBills(db, { year: 2026, showHidden: true }, NOW)).rows.map((x) => x.id)).toEqual(["d"]);
+    expect((await listBills(db, { year: 2027 }, NOW)).rows.map((x) => x.id)).toEqual(["b", "a"]);
+  });
+  it("listYears returns the years bills were introduced, newest first", async () => {
+    const db = await createTestDb();
+    await seed(db);
+    expect(await listYears(db)).toEqual([2027, 2026]);
   });
 });

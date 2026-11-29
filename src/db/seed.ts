@@ -3,13 +3,17 @@ import { filterTerms } from "./schema";
 import type { DB } from "./types";
 
 export const STARTING_INCLUDE_TERMS = [
-  "election", "voter", "voting", "ballot", "absentee", "mail-in", "early voting",
-  "polling place", "poll worker", "canvass", "recount", "certification of results",
-  "election official", "county clerk", "secretary of state", "voter registration",
-  "voter id", "redistricting", "apportionment", "campaign finance", "primary election",
-  "runoff", "ranked choice", "voting machine", "voting system", "tabulator",
+  "election", "voter", "ballot", "absentee", "mail-in", "vote by mail", "voting by mail",
+  "early voting", "voting rights", "polling place", "poll worker", "canvass", "recount",
+  "certification of results", "election official", "voter registration", "voter id",
+  "redistricting", "campaign finance", "primary election", "runoff election", "ranked choice",
+  "voting machine", "voting system", "tabulator",
 ];
-export const STARTING_EXCLUDE_TERMS = ["election of directors", "elect to receive"];
+/** Phrases removed before matching, so tax/benefit/corporate uses of "election" don't count. */
+export const STARTING_EXCLUDE_TERMS = [
+  "election of directors", "elect to receive", "election to receive", "election to participate",
+  "make an election", "makes an election", "made an election", "irrevocable election", "tax election",
+];
 export const STARTING_SUBJECTS = ["Elections"];
 
 /** Adds the starting keyword lists only if there are no terms yet, so edits made in Settings stick. */

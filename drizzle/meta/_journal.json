@@ -15,6 +15,13 @@
       "when": 1795968228414,
       "tag": "0001_known_karen_page",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795969429388,
+      "tag": "0002_keyword_cleanup",
+      "breakpoints": true
     }
   ]
 }

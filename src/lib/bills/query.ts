@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, lte, or, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, lte, or, sql, type SQL } from "drizzle-orm";
 import { bills } from "@/db/schema";
 import type { DB } from "@/db/types";
 
@@ -12,6 +12,8 @@ export type BillFilters = {
   newOnly?: boolean;
   introducedFrom?: string;
   introducedTo?: string;
+  /** Only bills introduced in this calendar year. */
+  year?: number;
   q?: string;
   page?: number;
 };
@@ -21,6 +23,7 @@ export function filtersFromParams(p: Record<string, string | string[] | undefine
   const one = (k: string) => (Array.isArray(p[k]) ? p[k]![0] : (p[k] as string | undefined))?.trim() || undefined;
   const date = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
   const page = Number(one("page"));
+  const year = Number(one("year"));
   return {
     state: one("state"),
     showHidden: one("hidden") === "1",
@@ -29,6 +32,7 @@ export function filtersFromParams(p: Record<string, string | string[] | undefine
     introducedTo: date(one("to")),
     q: one("q"),
     page: Number.isInteger(page) && page > 0 ? page : 1,
+    year: Number.isInteger(year) && year >= 1900 && year <= 2200 ? year : undefined,
   };
 }
 
@@ -42,6 +46,7 @@ export async function listBills(db: DB, f: BillFilters, now: Date = new Date()) 
   if (f.state) conds.push(eq(bills.jurisdiction, f.state));
   if (f.introducedFrom) conds.push(gte(bills.introducedDate, f.introducedFrom));
   if (f.introducedTo) conds.push(lte(bills.introducedDate, f.introducedTo));
+  if (f.year) conds.push(gte(bills.introducedDate, `${f.year}-01-01`), lte(bills.introducedDate, `${f.year}-12-31`));
   if (f.q) {
     const pattern = `%${f.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     conds.push(or(ilike(bills.title, pattern), ilike(bills.abstract, pattern), ilike(bills.identifier, pattern))!);
@@ -69,4 +74,10 @@ export async function getBill(db: DB, id: string) {
 export async function listStates(db: DB): Promise<string[]> {
   const rows = await db.selectDistinct({ j: bills.jurisdiction }).from(bills).orderBy(asc(bills.jurisdiction));
   return rows.map((r) => r.j);
+}
+
+export async function listYears(db: DB): Promise<number[]> {
+  const year = sql<number>`extract(year from ${bills.introducedDate})::int`;
+  const rows = await db.selectDistinct({ year }).from(bills).orderBy(desc(year));
+  return rows.map((r) => Number(r.year));
 }
