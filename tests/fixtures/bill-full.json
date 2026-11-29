@@ -1,0 +1,31 @@
+{
+  "id": "ocd-bill/aaaa-1111",
+  "session": "89R",
+  "jurisdiction": { "id": "ocd-jurisdiction/country:us/state:tx/government", "name": "Texas", "classification": "state" },
+  "from_organization": { "id": "x", "name": "House", "classification": "lower" },
+  "identifier": "HB 1442",
+  "title": "Relating to mail ballot identification requirements",
+  "classification": ["bill"],
+  "subject": ["Elections"],
+  "created_at": "2026-11-12T15:00:00+00:00",
+  "updated_at": "2026-11-20T15:00:00+00:00",
+  "openstates_url": "https://openstates.org/tx/bills/89R/HB1442/",
+  "first_action_date": "2026-11-12",
+  "latest_action_date": "2026-11-19",
+  "latest_action_description": "Referred to State Affairs",
+  "abstracts": [{ "abstract": "Changes ID rules for mail ballots.", "note": "" }, { "abstract": "Second", "note": "" }],
+  "sponsorships": [
+    { "id": "s1", "name": "Rep. Alvarez", "entity_type": "person", "primary": true, "classification": "primary" },
+    { "id": "s2", "name": "Rep. Brown", "entity_type": "person", "primary": false, "classification": "cosponsor" }
+  ],
+  "sources": [{ "url": "https://capitol.texas.gov/BillLookup/History.aspx?LegSess=89R&Bill=HB1442", "note": "" }],
+  "versions": [
+    { "id": "v1", "note": "Introduced", "date": "2026-11-12", "classification": "", "links": [{ "url": "https://capitol.texas.gov/tlodocs/89R/billtext/pdf/HB01442I.pdf", "media_type": "application/pdf" }] },
+    { "id": "v2", "note": "Engrossed", "date": "2026-11-18", "classification": "", "links": [{ "url": "https://capitol.texas.gov/tlodocs/89R/billtext/pdf/HB01442E.pdf", "media_type": "application/pdf" }] }
+  ],
+  "actions": [
+    { "description": "Filed", "date": "2026-11-12", "related_entities": [] },
+    { "description": "Referred to Elections", "date": "2026-11-13", "related_entities": [{ "name": "House Elections", "entity_type": "organization" }] },
+    { "description": "Referred to State Affairs", "date": "2026-11-19", "related_entities": [] }
+  ]
+}

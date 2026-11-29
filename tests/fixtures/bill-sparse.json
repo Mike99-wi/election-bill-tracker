@@ -1,0 +1,14 @@
+{
+  "id": "ocd-bill/bbbb-2222",
+  "session": "2027",
+  "jurisdiction": { "id": "j", "name": "Ohio", "classification": "state" },
+  "from_organization": { "id": "x", "name": "Senate", "classification": "upper" },
+  "identifier": "SB 7",
+  "title": "Voter registration",
+  "created_at": "2026-11-15T22:10:00+00:00",
+  "updated_at": "2026-11-15T22:10:00+00:00",
+  "openstates_url": "https://openstates.org/oh/bills/2027/SB7/",
+  "first_action_date": "",
+  "latest_action_date": "",
+  "latest_action_description": ""
+}
