@@ -11,6 +11,8 @@ export type IngestSummary = {
   runId: number;
   succeeded: string[];
   failed: { jurisdiction: string; error: string }[];
+  /** Not attempted because the time budget ran out; they go first next run. */
+  skipped: string[];
   billsFound: number;
   newBills: number;
 };
@@ -22,10 +24,13 @@ export type IngestDeps = {
   jurisdictions?: readonly string[];
   backfillSince?: Date;
   sendMail?: SendMail;
+  /** Stop starting new jurisdictions after this long (default 270s, under Vercel Hobby's 300s limit). */
+  budgetMs?: number;
 };
 
 const OVERLAP_MS = 2 * 24 * 60 * 60 * 1000;
 const ALERT_THRESHOLD = 5;
+const DEFAULT_BUDGET_MS = Number(process.env.INGEST_BUDGET_MS) || 270_000;
 
 export function defaultBackfillSince(): Date {
   return new Date(process.env.BACKFILL_SINCE || "2026-11-01");
@@ -40,14 +45,24 @@ export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
   const startedAt = now();
 
   const [run] = await db.insert(ingestRuns).values({ startedAt }).returning({ id: ingestRuns.id });
-  const summary: IngestSummary = { runId: run.id, succeeded: [], failed: [], billsFound: 0, newBills: 0 };
+  const summary: IngestSummary = { runId: run.id, succeeded: [], failed: [], skipped: [], billsFound: 0, newBills: 0 };
+  const budgetMs = deps.budgetMs ?? DEFAULT_BUDGET_MS;
 
   try {
     const terms = await loadFilterTerms(db);
     const cursorRows = await db.select().from(ingestCursors);
     const cursors = new Map(cursorRows.map((c) => [c.jurisdiction, c.lastSuccessAt]));
 
-    for (const jurisdiction of jurisdictions) {
+    // Least recently checked first (never-checked before all), so a run cut short by the budget
+    // picks up where the last one stopped.
+    const ordered = [...jurisdictions].sort(
+      (a, b) => (cursors.get(a)?.getTime() ?? 0) - (cursors.get(b)?.getTime() ?? 0),
+    );
+    for (const jurisdiction of ordered) {
+      if (now().getTime() - startedAt.getTime() >= budgetMs) {
+        summary.skipped.push(jurisdiction);
+        continue;
+      }
       const cursor = cursors.get(jurisdiction);
       const isBackfill = !cursor;
       const since = cursor ? new Date(cursor.getTime() - OVERLAP_MS) : backfillSince;
@@ -94,7 +109,7 @@ export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
 
     await db
       .update(ingestRuns)
-      .set({ finishedAt: now(), succeeded: summary.succeeded, failed: summary.failed, billsFound: summary.billsFound, newBills: summary.newBills })
+      .set({ finishedAt: now(), succeeded: summary.succeeded, skipped: summary.skipped, failed: summary.failed, billsFound: summary.billsFound, newBills: summary.newBills })
       .where(eq(ingestRuns.id, run.id));
 
     if (summary.failed.length >= ALERT_THRESHOLD) {

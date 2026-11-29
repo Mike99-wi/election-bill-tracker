@@ -109,3 +109,20 @@ describe("runIngest", () => {
     expect(sendMail).not.toHaveBeenCalled();
   });
 });
+
+describe("runIngest time budget", () => {
+  it("stops starting new jurisdictions once the budget is spent and reports them as skipped", async () => {
+    const db = await createTestDb();
+    let t = T0.getTime();
+    const client = {
+      async *billsSince() {
+        t += 60_000; // each state takes a minute
+      },
+    };
+    const s = await runIngest({ db, client, now: () => new Date(t), jurisdictions: ["A", "B", "C", "D"], budgetMs: 150_000 });
+    expect(s.succeeded).toEqual(["A", "B", "C"]);
+    expect(s.skipped).toEqual(["D"]);
+    const cursors = (await db.select().from(ingestCursors)).map((c) => c.jurisdiction).sort();
+    expect(cursors).toEqual(["A", "B", "C"]);
+  });
+});

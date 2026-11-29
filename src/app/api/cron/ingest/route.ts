@@ -1,6 +1,6 @@
 import { isCronAuthorized, jurisdictionsFrom } from "@/lib/cron/auth";
 
-export const maxDuration = 800;
+export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {

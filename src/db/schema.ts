@@ -81,6 +81,7 @@ export const ingestRuns = pgTable("ingest_runs", {
   startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
   finishedAt: timestamp("finished_at", { withTimezone: true }),
   succeeded: text("succeeded").array().notNull().default([]),
+  skipped: text("skipped").array().notNull().default([]),
   failed: jsonb("failed").$type<{ jurisdiction: string; error: string }[]>().notNull().default([]),
   billsFound: integer("bills_found").notNull().default(0),
   newBills: integer("new_bills").notNull().default(0),

@@ -10,7 +10,7 @@ import {
 } from "./actions";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 800;
+export const maxDuration = 300;
 
 const LISTS = [
   { type: "include", title: "Keywords", help: "A bill is tracked if its title or summary contains any of these. Plurals and hyphen/space variants match automatically." },
@@ -119,7 +119,7 @@ export default async function SettingsPage() {
         <section>
           <h2 className="text-lg font-semibold">Daily bill check</h2>
           <p className="mt-1 max-w-xl text-sm text-slate">
-            Runs every morning around 6 AM Central. To run it now, leave the box empty for every state, or list a few (for example: Ohio, Texas). A full run can take several minutes.
+            Runs every morning around 6 AM Central. To run it now, leave the box empty for every state, or list a few (for example: Ohio, Texas). A run stops after about 4½ minutes and picks up the remaining states next time, so the first full load may take a few clicks.
           </p>
           <ResultForm action={ingestNowAction} button="Check now" pendingLabel="Checking…" className="mt-3 max-w-xl">
             <input name="jurisdictions" placeholder="All states" aria-label="States to check" className={`${input} flex-1`} />
@@ -134,7 +134,7 @@ export default async function SettingsPage() {
                 <tr key={r.id} className="border-b border-rule align-top">
                   <td className="py-2">{fmt(r.startedAt)}</td>
                   <td>{fmt(r.finishedAt)}</td>
-                  <td>{r.succeeded.length}</td>
+                  <td>{r.succeeded.length}{r.skipped.length > 0 && <span className="block text-slate">{r.skipped.length} left for next run</span>}</td>
                   <td>{r.billsFound} ({r.newBills})</td>
                   <td className="text-red-800">
                     {r.error ?? (r.failed.length ? r.failed.map((f) => `${f.jurisdiction}: ${f.error}`).join("; ") : <span className="text-slate">None</span>)}
