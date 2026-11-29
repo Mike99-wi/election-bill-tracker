@@ -1,0 +1,17 @@
+import { describe, it, expect } from "vitest";
+import { eq } from "drizzle-orm";
+import { createTestDb } from "../helpers/testDb";
+import { filterTerms } from "@/db/schema";
+import { seedIfEmpty, STARTING_INCLUDE_TERMS } from "@/db/seed";
+
+describe("seedIfEmpty", () => {
+  it("adds starting terms once and never re-adds deleted ones", async () => {
+    const db = await createTestDb();
+    expect(await seedIfEmpty(db)).toBe(true);
+    const n = (await db.select().from(filterTerms)).length;
+    expect(n).toBeGreaterThan(STARTING_INCLUDE_TERMS.length);
+    await db.delete(filterTerms).where(eq(filterTerms.term, "county clerk"));
+    expect(await seedIfEmpty(db)).toBe(false);
+    expect((await db.select().from(filterTerms)).length).toBe(n - 1);
+  });
+});
