@@ -33,7 +33,7 @@ describe("runIngest", () => {
     const db = await createTestDb();
     await seedTerms(db);
     await runIngest({ db, client: fakeClient({ Ohio: [osBill("b1", "Election code")] }), now: () => T0, jurisdictions: ["Ohio"] });
-    await runIngest({ db, client: fakeClient({ Ohio: [osBill("b2", "Voter rolls")] }), now: () => T1, jurisdictions: ["Ohio"] });
+    await runIngest({ db, client: fakeClient({ Ohio: [osBill("b2", "Voter rolls", "Ohio", { created_at: "2027-01-11T09:00:00Z" })] }), now: () => T1, jurisdictions: ["Ohio"] });
     const rows = await db.select().from(bills).orderBy(bills.id);
     expect(rows.map((r) => [r.id, r.backfilled])).toEqual([["b1", true], ["b2", false]]);
   });
@@ -124,5 +124,63 @@ describe("runIngest time budget", () => {
     expect(s.skipped).toEqual(["D"]);
     const cursors = (await db.select().from(ingestCursors)).map((c) => c.jurisdiction).sort();
     expect(cursors).toEqual(["A", "B", "C"]);
+  });
+});
+
+describe("review fixes", () => {
+  it("an old bill first seen through an update is stored but marked backfilled (not digest-new)", async () => {
+    const db = await createTestDb();
+    await seedTerms(db);
+    await db.insert(ingestCursors).values({ jurisdiction: "Ohio", lastSuccessAt: T0 });
+    const old = osBill("old1", "Absentee ballot rules", "Ohio", { created_at: "2026-03-01T12:00:00Z", first_action_date: "2026-03-01" });
+    const fresh = osBill("new1", "Voter rolls", "Ohio", { created_at: "2027-01-10T18:00:00Z" });
+    await runIngest({ db, client: fakeClient({ Ohio: [old, fresh] }), now: () => T1, jurisdictions: ["Ohio"] });
+    const rows = await db.select().from(bills).orderBy(bills.id);
+    expect(rows.map((r) => [r.id, r.backfilled])).toEqual([["new1", false], ["old1", true]]);
+  });
+
+  it("default backfill date is 2026-09-01", async () => {
+    const { defaultBackfillSince } = await import("@/lib/ingest/run");
+    delete process.env.BACKFILL_SINCE;
+    expect(defaultBackfillSince().toISOString()).toBe("2026-09-01T00:00:00.000Z");
+  });
+
+  it("stops mid-state when the budget runs out, keeps that state's cursor, and finishes the run row", async () => {
+    const db = await createTestDb();
+    await seedTerms(db);
+    await db.insert(ingestCursors).values({ jurisdiction: "Texas", lastSuccessAt: T0 });
+    let t = T1.getTime();
+    const client = {
+      async *billsSince() {
+        for (let i = 0; i < 100; i++) {
+          t += 10_000;
+          yield osBill(`tx${i}`, "Ballot law", "Texas", { created_at: "2027-01-11T00:00:00Z" });
+        }
+      },
+    };
+    const s = await runIngest({ db, client, now: () => new Date(t), jurisdictions: ["Texas"], budgetMs: 100_000 });
+    expect(s.succeeded).toEqual([]);
+    expect(s.skipped).toEqual(["Texas"]);
+    expect(s.billsFound).toBeLessThan(15);
+    const [c] = await db.select().from(ingestCursors);
+    expect(c.lastSuccessAt.toISOString()).toBe(T0.toISOString());
+    const [run] = await db.select().from(ingestRuns);
+    expect(run.finishedAt).not.toBeNull();
+    expect(run.skipped).toEqual(["Texas"]);
+  });
+
+  it("sets firstSeenAt when each row is inserted, not at run start", async () => {
+    const db = await createTestDb();
+    await seedTerms(db);
+    let t = T0.getTime();
+    const client = {
+      async *billsSince() {
+        t += 120_000;
+        yield osBill("late", "Ballot law");
+      },
+    };
+    await runIngest({ db, client, now: () => new Date(t), jurisdictions: ["Ohio"] });
+    const [b] = await db.select().from(bills);
+    expect(b.firstSeenAt.toISOString()).toBe(new Date(T0.getTime() + 120_000).toISOString());
   });
 });

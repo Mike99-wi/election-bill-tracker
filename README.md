@@ -6,9 +6,10 @@ The bill data comes from the [Open States API](https://docs.openstates.org/api-v
 
 ## How it works
 
-- **Daily check (about 6 AM Central):** `/api/cron/ingest` asks Open States for bills created since each state's last successful check (with a 2-day overlap). It keeps the ones that match the election keyword lists and saves them. If a state fails, it's retried the next day. A run stops itself after about 4½ minutes, and the states it didn't reach go first the next time.
+- **Daily check (about 6 AM Central):** `/api/cron/ingest` asks Open States for bills created or updated since each state's last successful check (with a 2-day overlap). It keeps the ones that match the election keyword lists and saves them. If a state fails, it's retried the next day. A run stops itself after about 4½ minutes, and the states it didn't reach go first the next time.
 - **Weekly digest (Monday about 7 AM Central):** `/api/cron/digest` emails everyone with the digest turned on. The email lists the bills found since the last digest, grouped by state and capped at 25 per state.
-- **First load:** the first check of each state loads bills created since `BACKFILL_SINCE` (default 2026-11-01). Those bills are marked as backfill and never appear in a digest.
+- **First load:** the first check of each state loads bills with any activity since `BACKFILL_SINCE` (default 2026-09-01), which covers prefiled 2027 bills and bills still moving in lame-duck sessions. Those bills are marked as backfill and never appear in a digest. An older bill that wakes up later (gets a new action) is picked up then, also without appearing in the digest.
+- **Timing:** schedules are in UTC, so the times shift an hour later during daylight saving (about 7 AM check, 8 AM digest).
 
 ## Environment variables
 
@@ -22,7 +23,7 @@ The bill data comes from the [Open States API](https://docs.openstates.org/api-v
 | `CRON_SECRET` | Random string. Vercel sends it to the scheduled routes automatically |
 | `APP_URL` | The site's address, used for links in the digest |
 | `SEED_ADMIN_EMAIL` | The first admin, used once by `npm run db:seed` |
-| `BACKFILL_SINCE` | Optional, first-load start date (YYYY-MM-DD) |
+| `BACKFILL_SINCE` | Optional, first-load start date (YYYY-MM-DD, default 2026-09-01) |
 | `INGEST_JURISDICTIONS` | Optional, comma-separated states to limit checks while testing |
 | `INGEST_BUDGET_MS` | Optional, time budget per run (default 270000) |
 

@@ -64,7 +64,7 @@ export function createClient(opts: {
       for (let page = 1; ; page++) {
         const params = new URLSearchParams({
           jurisdiction,
-          created_since: since.toISOString().slice(0, 10),
+          updated_since: since.toISOString().slice(0, 10),
           sort: "updated_desc",
           per_page: "20",
           page: String(page),

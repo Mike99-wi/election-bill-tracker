@@ -33,7 +33,7 @@ const ALERT_THRESHOLD = 5;
 const DEFAULT_BUDGET_MS = Number(process.env.INGEST_BUDGET_MS) || 270_000;
 
 export function defaultBackfillSince(): Date {
-  return new Date(process.env.BACKFILL_SINCE || "2026-11-01");
+  return new Date(process.env.BACKFILL_SINCE || "2026-09-01");
 }
 
 export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
@@ -66,8 +66,13 @@ export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
       const cursor = cursors.get(jurisdiction);
       const isBackfill = !cursor;
       const since = cursor ? new Date(cursor.getTime() - OVERLAP_MS) : backfillSince;
+      let outOfTime = false;
       try {
         for await (const raw of client.billsSince(jurisdiction, since)) {
+          if (now().getTime() - startedAt.getTime() >= budgetMs) {
+            outOfTime = true;
+            break;
+          }
           const bill = normalizeBill(raw);
           const matched = matchBill(bill, terms);
           if (matched.length === 0) continue;
@@ -92,10 +97,15 @@ export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
           };
           await db
             .insert(bills)
-            .values({ id: bill.id, ...fields, firstSeenAt: startedAt, backfilled: isBackfill })
+            // A bill created before this window (seen because it was updated) isn't "new" for the digest.
+            .values({ id: bill.id, ...fields, firstSeenAt: now(), backfilled: isBackfill || new Date(raw.created_at) < since })
             .onConflictDoUpdate({ target: bills.id, set: fields });
           await db.insert(triage).values({ billId: bill.id }).onConflictDoNothing();
           if (existing.length === 0) summary.newBills++;
+        }
+        if (outOfTime) {
+          summary.skipped.push(jurisdiction); // partial progress kept; cursor unchanged so it's retried
+          continue;
         }
         await db
           .insert(ingestCursors)

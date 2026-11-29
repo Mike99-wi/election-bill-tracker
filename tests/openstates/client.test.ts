@@ -44,7 +44,8 @@ describe("open states client", () => {
     const u = new URL(h.calls[0].url);
     expect(u.origin + u.pathname).toBe("https://v3.openstates.org/bills");
     expect(u.searchParams.get("jurisdiction")).toBe("Texas");
-    expect(u.searchParams.get("created_since")).toBe("2027-01-08");
+    expect(u.searchParams.get("updated_since")).toBe("2027-01-08");
+    expect(u.searchParams.get("created_since")).toBeNull();
     expect(u.searchParams.get("per_page")).toBe("20");
     expect(u.searchParams.get("sort")).toBe("updated_desc");
     expect(u.searchParams.getAll("include")).toEqual(["sponsorships", "abstracts", "sources", "versions", "actions"]);
