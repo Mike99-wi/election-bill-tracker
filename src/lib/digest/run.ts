@@ -1,5 +1,6 @@
 import { and, desc, eq, gt, isNotNull, isNull } from "drizzle-orm";
 import { bills, digestRuns, digestRecipients, ingestRuns } from "@/db/schema";
+import { listMeetings } from "@/lib/meetings/query";
 import type { DB } from "@/db/types";
 import { sendMail as defaultSendMail, isMailConfigured, type SendMail } from "@/lib/mail/send";
 import { buildDigest } from "./build";
@@ -39,6 +40,19 @@ export async function runDigest(deps: {
     .where(and(isNotNull(ingestRuns.finishedAt), isNull(ingestRuns.error)))
     .orderBy(desc(ingestRuns.finishedAt))
     .limit(1);
-  await sendMail({ to, ...buildDigest({ bills: rows, lastIngestAt: lastIngest?.finishedAt ?? null, appUrl: deps.appUrl }) });
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(now);
+  const until = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date(now.getTime() + 14 * 86_400_000));
+  const upcoming = (await listMeetings(db, { today, until })).map((m) => ({
+    state: m.source.state,
+    sourceName: m.source.name,
+    title: m.title,
+    date: m.date,
+    time: m.time,
+    link: m.detailUrl ?? m.agendaUrl ?? m.source.url,
+  }));
+  await sendMail({
+    to,
+    ...buildDigest({ bills: rows, lastIngestAt: lastIngest?.finishedAt ?? null, appUrl: deps.appUrl, meetings: upcoming }),
+  });
   return { sent: true, billCount: rows.length };
 }

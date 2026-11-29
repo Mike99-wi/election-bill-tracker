@@ -1,0 +1,42 @@
+/** Starting list of meeting pages to check (27), chosen with the team on 2026-11-29. Editable in Settings. */
+export type SourceKind = "election" | "certification" | "general";
+export type SourceSeed = { state: string; name: string; url: string; kind: SourceKind };
+
+export const STARTING_SOURCES: SourceSeed[] = [
+  // Wisconsin
+  { state: "Wisconsin", name: "Wisconsin Elections Commission", url: "https://elections.wi.gov/commission-meetings-and-minutes", kind: "election" },
+  { state: "Wisconsin", name: "Milwaukee Board of Election Commissioners", url: "https://milwaukee.legistar.com/DepartmentDetail.aspx?ID=2038&GUID=3D515A6E-C77B-4F2A-B51E-534B40DF7CF0", kind: "election" },
+  // Michigan
+  { state: "Michigan", name: "Board of State Canvassers", url: "https://www.michigan.gov/sos/elections/bsc", kind: "certification" },
+  { state: "Michigan", name: "Wayne County Board of Canvassers", url: "https://www.waynecountymi.gov/Government/Elected-Officials/Clerk/Elections/Board-of-Canvassers", kind: "certification" },
+  { state: "Michigan", name: "Oakland County Board of Canvassers", url: "https://elections.oaklandcountymi.gov/government/clerk-register-of-deeds/elections-voting/board-information/meeting-resources", kind: "certification" },
+  // Pennsylvania
+  { state: "Pennsylvania", name: "Election Law Advisory Board", url: "https://jsg.legis.state.pa.us/act12.cfm", kind: "election" },
+  { state: "Pennsylvania", name: "Philadelphia City Commissioners", url: "https://vote.phila.gov/resources-data/commissioner-meetings/commissioner-meetings/", kind: "election" },
+  { state: "Pennsylvania", name: "Allegheny County Board of Elections", url: "https://www.alleghenycounty.us/Government/Elections/Board-of-Elections", kind: "election" },
+  { state: "Pennsylvania", name: "Montgomery County Election Board", url: "https://www.montgomerycountypa.gov/your-government/administration/boards-commissions/board-elections", kind: "election" },
+  { state: "Pennsylvania", name: "Bucks County Board of Elections", url: "https://www.buckscounty.gov/calendar.aspx?CID=49", kind: "election" },
+  // Texas
+  { state: "Texas", name: "Dallas County Elections Commission", url: "https://www.dallascountyvotes.org/category/news-announcements/ec/", kind: "election" },
+  { state: "Texas", name: "Bexar County Election Commission & Elections Board", url: "https://www.bexar.org/AgendaCenter/Elections-Board-and-Canvass-Agendas-3", kind: "election" },
+  { state: "Texas", name: "Tarrant County Elections Commission", url: "https://www.tarrantcountytx.gov/en/commissioners-court/boards---commissions/tarrant-county-elections-commission.html", kind: "election" },
+  { state: "Texas", name: "Harris County Commissioners Court", url: "https://agenda.harriscountytx.gov/", kind: "general" },
+  // North Carolina
+  { state: "North Carolina", name: "State Board of Elections", url: "https://www.ncsbe.gov/event-terms/board-meetings", kind: "election" },
+  { state: "North Carolina", name: "Wake County Board of Elections", url: "https://www.wake.gov/departments-government/board-elections", kind: "election" },
+  { state: "North Carolina", name: "Mecklenburg County Board of Elections", url: "https://vote.mecknc.gov/Calendar", kind: "election" },
+  // Arizona
+  { state: "Arizona", name: "Maricopa County Board of Supervisors", url: "https://www.maricopa.gov/AgendaCenter", kind: "general" },
+  { state: "Arizona", name: "Pima County Board of Supervisors", url: "https://pima.legistar.com/Calendar.aspx", kind: "general" },
+  // Nevada
+  { state: "Nevada", name: "Nevada Secretary of State public meetings", url: "https://www.nvsos.gov/sos-information/news/public-notices", kind: "general" },
+  { state: "Nevada", name: "Clark County Commission", url: "https://clark.legistar.com/Calendar.aspx", kind: "general" },
+  { state: "Nevada", name: "Washoe County Commission", url: "https://washoe-nv.legistar.com/Calendar.aspx", kind: "general" },
+  // Ohio
+  { state: "Ohio", name: "Ohio Ballot Board", url: "https://www.ohiosos.gov/office/duties-and-responsibilities/ohio-ballot-board/currently-circulating-petitions", kind: "certification" },
+  { state: "Ohio", name: "Franklin County Board of Elections", url: "https://vote.franklincountyohio.gov/about/calendar", kind: "election" },
+  { state: "Ohio", name: "Cuyahoga County Board of Elections", url: "https://boe.cuyahogacounty.gov/", kind: "election" },
+  { state: "Ohio", name: "Hamilton County Board of Elections", url: "https://votehamiltoncountyohio.gov/category/board-meeting-notices/", kind: "election" },
+  // Iowa
+  { state: "Iowa", name: "Polk County Board of Supervisors", url: "https://www.polkcountyiowa.gov/board-of-supervisors/meeting-agenda-and-minutes/", kind: "general" },
+];

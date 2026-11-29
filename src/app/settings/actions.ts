@@ -12,6 +12,10 @@ import { rescanBills } from "@/lib/ingest/rescan";
 import { runIngest } from "@/lib/ingest/run";
 import { createClient } from "@/lib/openstates/client";
 import { JURISDICTIONS } from "@/lib/openstates/jurisdictions";
+import { addSource, setSourceActive, removeSource } from "@/lib/settings/sources";
+import { createExtractor } from "@/lib/meetings/firecrawl";
+import { runMeetingsCheck } from "@/lib/meetings/run";
+import type { SourceKind } from "@/lib/meetings/sources";
 
 export type ActionState = { ok: boolean; message: string } | null;
 
@@ -83,5 +87,54 @@ export async function ingestNowAction(_: ActionState, fd: FormData): Promise<Act
     `Checked ${s.succeeded.length} states, found ${s.billsFound} election bills (${s.newBills} new).` +
       (s.failed.length ? ` Failed: ${s.failed.map((f) => f.jurisdiction).join(", ")}.` : "") +
       (s.skipped.length ? ` ${s.skipped.length} states left; the next scheduled run continues, or click Check now again.` : ""),
+  );
+}
+
+// ---- Meeting pages ----
+
+export async function addSourceAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAdmin();
+  try {
+    await addSource(getDb(), {
+      state: String(fd.get("state") ?? ""),
+      name: String(fd.get("name") ?? ""),
+      url: String(fd.get("url") ?? ""),
+      kind: String(fd.get("kind") ?? "election") as SourceKind,
+    });
+    return done("Added. It will be checked on the next daily run, or click Check now.");
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function toggleSourceAction(fd: FormData) {
+  await requireAdmin();
+  await setSourceActive(getDb(), Number(fd.get("id")), fd.get("active") === "true");
+  revalidatePath("/settings");
+}
+
+export async function removeSourceAction(fd: FormData) {
+  await requireAdmin();
+  await removeSource(getDb(), Number(fd.get("id")));
+  revalidatePath("/settings");
+  revalidatePath("/meetings");
+}
+
+export async function checkMeetingsNowAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const apiKey = process.env.FIRECRAWL_API_KEY;
+  if (!apiKey) return fail(new Error("FIRECRAWL_API_KEY isn't set in Vercel."));
+  const id = Number(fd.get("id"));
+  const s = await runMeetingsCheck({
+    db: getDb(),
+    extract: createExtractor({ apiKey }),
+    ...(id ? { sourceIds: [id], force: true } : {}),
+  });
+  revalidatePath("/meetings");
+  return done(
+    `Checked ${s.checked} page${s.checked === 1 ? "" : "s"}, found ${s.found} meetings.` +
+      (s.failed.length ? ` Failed: ${s.failed.map((f) => f.name).join(", ")}.` : "") +
+      (s.remaining ? ` ${s.remaining} more are due; the daily run will get them, or click again.` : "") +
+      (!id && s.checked === 0 && !s.failed.length ? " Every page was checked within the last week." : ""),
   );
 }

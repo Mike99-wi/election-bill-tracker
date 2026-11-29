@@ -3,7 +3,7 @@ import type { SendMail } from "@/lib/mail/send";
 import { createTestDb } from "../helpers/testDb";
 import { sampleBill } from "../helpers/factories";
 import { runDigest } from "@/lib/digest/run";
-import { bills, digestRuns, digestRecipients, ingestRuns } from "@/db/schema";
+import { bills, digestRuns, digestRecipients, ingestRuns, meetingSources, meetings } from "@/db/schema";
 
 describe("runDigest", () => {
   it("sends new, visible, non-backfilled bills since the last digest to recipients and records the run", async () => {
@@ -48,5 +48,22 @@ describe("runDigest", () => {
     const r = await runDigest({ db, sendMail, mailConfigured: true, appUrl: "https://x" });
     expect(r.sent).toBe(false);
     expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it("includes meetings in the next 14 days", async () => {
+    const db = await createTestDb();
+    await db.insert(digestRecipients).values({ email: "a@co.com" });
+    const [src] = await db.insert(meetingSources).values({ state: "Ohio", name: "Franklin BOE", url: "https://f.gov", kind: "election" }).returning();
+    await db.insert(meetings).values([
+      { sourceId: src.id, title: "Soon", date: "2027-01-15" },
+      { sourceId: src.id, title: "Later", date: "2027-02-20" },
+      { sourceId: src.id, title: "Past", date: "2027-01-01" },
+    ]);
+    const sendMail = vi.fn<SendMail>(async () => {});
+    await runDigest({ db, sendMail, mailConfigured: true, now: () => new Date("2027-01-11T18:30:00Z"), appUrl: "https://x" });
+    const text = sendMail.mock.calls[0][0].text;
+    expect(text).toContain("Soon");
+    expect(text).not.toContain("Later");
+    expect(text).not.toContain("Past");
   });
 });

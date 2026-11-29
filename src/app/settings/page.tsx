@@ -1,13 +1,14 @@
 import { desc } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { filterTerms, ingestRuns, digestRecipients } from "@/db/schema";
+import { filterTerms, ingestRuns, digestRecipients, meetingSources } from "@/db/schema";
+import { JURISDICTIONS } from "@/lib/openstates/jurisdictions";
 import { requireAdmin } from "@/lib/admin/require";
 import { isMailConfigured } from "@/lib/mail/send";
 import { Header } from "@/components/Header";
 import { ResultForm } from "./forms";
 import {
   addTermAction, removeTermAction, rescanAction, addRecipientAction, removeRecipientAction,
-  signOutAdminAction, ingestNowAction,
+  signOutAdminAction, ingestNowAction, addSourceAction, toggleSourceAction, removeSourceAction, checkMeetingsNowAction,
 } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -27,10 +28,12 @@ export default async function SettingsPage() {
   await requireAdmin();
   const db = getDb();
   const mailOn = isMailConfigured();
-  const [terms, recipients, runs] = await Promise.all([
+  const meetingsOn = Boolean(process.env.FIRECRAWL_API_KEY);
+  const [terms, recipients, runs, sources] = await Promise.all([
     db.select().from(filterTerms).orderBy(filterTerms.term),
     db.select().from(digestRecipients).orderBy(digestRecipients.email),
     db.select().from(ingestRuns).orderBy(desc(ingestRuns.startedAt)).limit(20),
+    db.select().from(meetingSources).orderBy(meetingSources.state, meetingSources.name),
   ]);
 
   return (
@@ -97,6 +100,67 @@ export default async function SettingsPage() {
           </ul>
           <ResultForm action={addRecipientAction} button="Add" className="mt-3 max-w-xl">
             <input name="email" type="email" required placeholder="name@yourcompany.com" aria-label="Email to add" className={`${input} flex-1`} />
+          </ResultForm>
+        </section>
+
+        <section>
+          <h2 className="text-lg font-semibold">Meeting pages</h2>
+          {!meetingsOn && (
+            <p className="mt-2 max-w-2xl rounded border border-rule bg-white p-3 text-sm">
+              Meeting checks are off. Add <code>FIRECRAWL_API_KEY</code> in the Vercel project&apos;s environment variables and redeploy to turn them on.
+            </p>
+          )}
+          <p className="mt-1 max-w-2xl text-sm text-slate">
+            Each page is read about once a week (a few each day, around 1 PM Central). County boards marked &quot;County board&quot; meet about many things; only meetings with election items, or with agendas the page doesn&apos;t show, are kept.
+          </p>
+          <ResultForm action={checkMeetingsNowAction} button="Check due pages now" pendingLabel="Checking…" className="mt-3" />
+          <table className="mt-4 w-full text-sm">
+            <thead className="text-left text-slate">
+              <tr className="border-b border-rule"><th className="py-2 font-normal">Board</th><th className="font-normal">Type</th><th className="font-normal">Last checked</th><th className="font-normal">Found</th><th className="font-normal">Problem</th><th /></tr>
+            </thead>
+            <tbody>
+              {sources.map((s) => (
+                <tr key={s.id} className={`border-b border-rule align-top ${s.active ? "" : "text-slate"}`}>
+                  <td className="py-2 pr-3">
+                    <span className="block text-xs text-slate">{s.state}</span>
+                    <a href={s.url} target="_blank" rel="noreferrer" className="hover:underline">{s.name}</a>
+                  </td>
+                  <td className="pr-3">{{ election: "Election board", certification: "Canvass / ballot", general: "County board" }[s.kind]}</td>
+                  <td className="pr-3">{s.lastCheckedAt ? fmt(s.lastCheckedAt) : "Not yet"}</td>
+                  <td className="pr-3">{s.lastFound ?? "–"}</td>
+                  <td className="pr-3 text-red-800">{s.lastError ?? ""}</td>
+                  <td className="py-2">
+                    <div className="flex items-start justify-end gap-3 whitespace-nowrap">
+                    <ResultForm action={checkMeetingsNowAction} button="Check" pendingLabel="…" className="justify-end">
+                      <input type="hidden" name="id" value={s.id} />
+                    </ResultForm>
+                    <form action={toggleSourceAction} className="py-1.5">
+                      <input type="hidden" name="id" value={s.id} />
+                      <input type="hidden" name="active" value={String(!s.active)} />
+                      <button className="text-slate hover:text-ink">{s.active ? "Pause" : "Resume"}</button>
+                    </form>
+                    <form action={removeSourceAction} className="py-1.5">
+                      <input type="hidden" name="id" value={s.id} />
+                      <button className="text-slate hover:text-red-700">Remove</button>
+                    </form>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <ResultForm action={addSourceAction} button="Add meeting page" className="mt-4 max-w-4xl">
+            <select name="state" required aria-label="State" className={input} defaultValue="">
+              <option value="" disabled>State</option>
+              {JURISDICTIONS.map((j) => <option key={j} value={j}>{j}</option>)}
+            </select>
+            <input name="name" required placeholder="Board name" aria-label="Board name" className={input} />
+            <input name="url" type="url" required placeholder="https://… meeting page" aria-label="Meeting page address" className={`${input} min-w-64 flex-1`} />
+            <select name="kind" aria-label="Type" className={input} defaultValue="election">
+              <option value="election">Election board</option>
+              <option value="certification">Canvass / ballot board</option>
+              <option value="general">County board (filter for election items)</option>
+            </select>
           </ResultForm>
         </section>
 

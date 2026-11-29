@@ -1,4 +1,23 @@
 export type DigestBill = { id: string; jurisdiction: string; identifier: string; title: string; introducedDate: string };
+export type DigestMeeting = { state: string; sourceName: string; title: string; date: string; time: string | null; link: string | null };
+
+const meetingDay = (d: string) =>
+  new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+
+function meetingsSection(meetings: DigestMeeting[], appUrl: string) {
+  if (meetings.length === 0) return { text: [] as string[], html: [] as string[] };
+  const text = ["", "Upcoming meetings (next 14 days)"];
+  const html = [`<h3 style="margin:24px 0 4px">Upcoming meetings (next 14 days)</h3><ul style="margin:0;padding-left:18px">`];
+  for (const m of meetings) {
+    const head = [meetingDay(m.date), m.time, m.state].filter(Boolean).join(" · ");
+    text.push(`  ${head} · ${m.sourceName}: ${m.title}${m.link ? `\n    ${m.link}` : ""}`);
+    const title = m.link ? `<a href="${esc(m.link)}">${esc(m.title)}</a>` : esc(m.title);
+    html.push(`<li>${esc(head)} · ${esc(m.sourceName)}: ${title}</li>`);
+  }
+  html.push(`</ul><p style="margin:4px 0"><a href="${appUrl}/meetings">All meetings on the site</a></p>`);
+  text.push(`  All meetings: ${appUrl}/meetings`);
+  return { text, html };
+}
 
 const PER_STATE_CAP = 25;
 
@@ -17,7 +36,7 @@ export function formatCentral(d: Date): string {
   }).format(d).replace(/ /g, " ");
 }
 
-export function buildDigest(input: { bills: DigestBill[]; lastIngestAt: Date | null; appUrl: string }) {
+export function buildDigest(input: { bills: DigestBill[]; lastIngestAt: Date | null; appUrl: string; meetings?: DigestMeeting[] }) {
   const { bills, lastIngestAt } = input;
   const appUrl = input.appUrl.replace(/\/$/, "");
   const subject = bills.length
@@ -27,12 +46,13 @@ export function buildDigest(input: { bills: DigestBill[]; lastIngestAt: Date | n
     ? `Last successful bill check: ${formatCentral(lastIngestAt)}.`
     : "No successful bill check has run yet.";
 
+  const mtg = meetingsSection(input.meetings ?? [], appUrl);
   if (bills.length === 0) {
     const line = "No new election bills were found this week.";
     return {
       subject,
-      text: `${line}\n\n${footer}\n${appUrl}/`,
-      html: `<p>${line}</p><p style="color:#666;font-size:12px">${esc(footer)} <a href="${appUrl}/">Open the tracker</a></p>`,
+      text: [line, ...mtg.text, "", footer, `${appUrl}/`].join("\n"),
+      html: `<p>${line}</p>${mtg.html.join("\n")}<p style="color:#666;font-size:12px">${esc(footer)} <a href="${appUrl}/">Open the tracker</a></p>`,
     };
   }
 
@@ -61,7 +81,8 @@ export function buildDigest(input: { bills: DigestBill[]; lastIngestAt: Date | n
     }
     textParts.push("");
   }
-  textParts.push(footer);
+  textParts.push(...mtg.text, "", footer);
+  htmlParts.push(...mtg.html);
   htmlParts.push(`<p style="color:#666;font-size:12px;margin-top:24px">${esc(footer)}</p>`);
   return { subject, text: textParts.join("\n"), html: htmlParts.join("\n") };
 }

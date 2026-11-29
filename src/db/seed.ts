@@ -27,3 +27,14 @@ export async function seedIfEmpty(db: DB): Promise<boolean> {
   ]);
   return true;
 }
+
+import { meetingSources } from "./schema";
+import { STARTING_SOURCES } from "@/lib/meetings/sources";
+
+/** Adds the starting meeting pages only if none exist yet, so edits made in Settings stick. */
+export async function seedMeetingSourcesIfEmpty(db: DB): Promise<boolean> {
+  const [{ n }] = await db.select({ n: count() }).from(meetingSources);
+  if (n > 0) return false;
+  await db.insert(meetingSources).values(STARTING_SOURCES);
+  return true;
+}

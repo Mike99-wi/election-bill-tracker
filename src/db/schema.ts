@@ -85,3 +85,44 @@ export const digestRecipients = pgTable("digest_recipients", {
 });
 
 export type Bill = typeof bills.$inferSelect;
+
+// ---- Meetings (election board meeting schedules, read via Firecrawl) ----
+
+/** election: runs elections · certification: canvass/ballot language · general: county board that also handles elections */
+export const sourceKind = pgEnum("source_kind", ["election", "certification", "general"]);
+
+export const meetingSources = pgTable("meeting_sources", {
+  id: serial("id").primaryKey(),
+  state: text("state").notNull(),
+  name: text("name").notNull(),
+  url: text("url").notNull(),
+  kind: sourceKind("kind").notNull(),
+  active: boolean("active").notNull().default(true),
+  lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  lastFound: integer("last_found"),
+});
+
+export const meetings = pgTable(
+  "meetings",
+  {
+    id: serial("id").primaryKey(),
+    sourceId: integer("source_id")
+      .notNull()
+      .references(() => meetingSources.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    date: date("date").notNull(),
+    time: text("time"),
+    location: text("location"),
+    agendaUrl: text("agenda_url"),
+    detailUrl: text("detail_url"),
+    /** For general county boards: the election items on the agenda, or a note to check it. */
+    electionItems: text("election_items"),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique().on(t.sourceId, t.date, t.title)],
+);
+
+export type MeetingSource = typeof meetingSources.$inferSelect;
+export type Meeting = typeof meetings.$inferSelect;

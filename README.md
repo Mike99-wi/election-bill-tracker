@@ -13,6 +13,8 @@ The bill data comes from the [Open States API](https://docs.openstates.org/api-v
 - **First load:** the first check of each state loads bills with any activity since `BACKFILL_SINCE` (default 2026-11-01), which covers prefiled 2027 bills and bills that moved in November lame-duck sessions. Those bills are marked as backfill and never appear in a digest. An older bill that wakes up later (gets a new action) is picked up then, also without appearing in the digest.
 - **Timing:** schedules are in UTC, so the times shift an hour later during daylight saving (checks about 5 AM to noon, digest about 1:30 PM).
 
+- **Meetings (daily, about 1 PM Central):** `/api/cron/meetings` reads each board's meeting page through Firecrawl about once a week, a few pages per day, and lists upcoming meetings on the Meetings page and in the Monday email. The 27 starting pages are in `src/lib/meetings/sources.ts`; admins add, pause or remove pages in Settings. County boards marked "County board" only keep meetings with election items (or whose agenda isn't shown on the page).
+
 ## Environment variables
 
 | Name | What it is |
@@ -23,6 +25,7 @@ The bill data comes from the [Open States API](https://docs.openstates.org/api-v
 | `CRON_SECRET` | Random string. Vercel sends it to the scheduled routes automatically |
 | `APP_URL` | The site's address, used for links in the email |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Optional. Set both to turn on the Monday email and problem alerts. `EMAIL_FROM` must be on a domain verified in Resend |
+| `FIRECRAWL_API_KEY` | Optional. Turns on meeting checks. Free Firecrawl accounts include 1,000 credits a month; 27 pages weekly uses roughly 750–850 |
 | `ALERT_EMAIL` | Optional, comma-separated addresses for problem alerts (default: the Monday email list) |
 | `BACKFILL_SINCE` | Optional, first-load start date (YYYY-MM-DD, default 2026-11-01) |
 | `INGEST_JURISDICTIONS` | Optional, comma-separated states to limit checks while testing |

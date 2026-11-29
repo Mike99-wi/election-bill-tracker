@@ -15,3 +15,19 @@ describe("seedIfEmpty", () => {
     expect((await db.select().from(filterTerms)).length).toBe(n - 1);
   });
 });
+
+import { meetingSources } from "@/db/schema";
+import { seedMeetingSourcesIfEmpty } from "@/db/seed";
+import { STARTING_SOURCES } from "@/lib/meetings/sources";
+
+describe("seedMeetingSourcesIfEmpty", () => {
+  it("adds the 27 starting sources once", async () => {
+    const db = await createTestDb();
+    expect(STARTING_SOURCES).toHaveLength(27);
+    expect(new Set(STARTING_SOURCES.map((s) => s.url)).size).toBe(27);
+    expect(await seedMeetingSourcesIfEmpty(db)).toBe(true);
+    await db.delete(meetingSources).where(eq(meetingSources.name, "Bucks County Board of Elections"));
+    expect(await seedMeetingSourcesIfEmpty(db)).toBe(false);
+    expect((await db.select().from(meetingSources)).length).toBe(26);
+  });
+});
