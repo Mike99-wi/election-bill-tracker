@@ -8,6 +8,13 @@
       "when": 1795964172859,
       "tag": "0000_kind_diamondback",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795968228414,
+      "tag": "0001_known_karen_page",
+      "breakpoints": true
     }
   ]
 }

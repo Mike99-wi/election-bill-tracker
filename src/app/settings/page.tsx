@@ -82,7 +82,7 @@ export default async function SettingsPage() {
               Email is off. To turn it on, add <code>RESEND_API_KEY</code> and <code>EMAIL_FROM</code> in the Vercel project&apos;s environment variables and redeploy. You can add people below now; they&apos;ll start getting the email once it&apos;s on.
             </p>
           )}
-          <p className="mt-2 text-sm text-slate">Sent Monday mornings with the election bills found that week.</p>
+          <p className="mt-2 text-sm text-slate">Sent Mondays around 12:30 PM Central with the election bills found that week.</p>
           <ul className="mt-3 max-w-xl divide-y divide-rule border-y border-rule text-sm">
             {recipients.length === 0 && <li className="py-2 text-slate">No one yet.</li>}
             {recipients.map((r) => (
@@ -103,7 +103,7 @@ export default async function SettingsPage() {
         <section>
           <h2 className="text-lg font-semibold">Daily bill check</h2>
           <p className="mt-1 max-w-xl text-sm text-slate">
-            Runs every morning around 6 AM Central. To run it now, leave the box empty for every state, or list a few (for example: Ohio, Texas). A run stops after about 4½ minutes and picks up the remaining states next time, so the first full load may take a few clicks.
+            Runs eight times each morning, roughly 4 to 11 AM Central. Open States allows about 10 requests a minute, so each run covers what it can in about 3½ minutes and the next run continues where it stopped. To run it now, leave the box empty for every state or list a few (for example: Ohio, Texas). The first full load takes a day or two.
           </p>
           <ResultForm action={ingestNowAction} button="Check now" pendingLabel="Checking…" className="mt-3 max-w-xl">
             <input name="jurisdictions" placeholder="All states" aria-label="States to check" className={`${input} flex-1`} />

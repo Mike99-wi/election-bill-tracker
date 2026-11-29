@@ -47,7 +47,7 @@ describe("open states client", () => {
     expect(u.searchParams.get("updated_since")).toBe("2027-01-08");
     expect(u.searchParams.get("created_since")).toBeNull();
     expect(u.searchParams.get("per_page")).toBe("20");
-    expect(u.searchParams.get("sort")).toBe("updated_desc");
+    expect(u.searchParams.get("sort")).toBe("updated_asc");
     expect(u.searchParams.getAll("include")).toEqual(["sponsorships", "abstracts", "sources", "versions", "actions"]);
     expect(new URL(h.calls[1].url).searchParams.get("page")).toBe("2");
   });
@@ -55,14 +55,14 @@ describe("open states client", () => {
   it("throttles between requests", async () => {
     const h = harness([() => page(["a"], 1, 2), () => page(["b"], 2, 2)]);
     await collect(h.client.billsSince("Ohio", new Date("2027-01-01")));
-    expect(h.sleeps.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(1000);
+    expect(h.sleeps.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(6500); // Open States free keys allow 10/min
   });
 
   it("retries 429 then succeeds", async () => {
     const h = harness([() => new Response("slow down", { status: 429 }), () => page(["a"], 1, 1)]);
     const bills = await collect(h.client.billsSince("Ohio", new Date("2027-01-01")));
     expect(bills).toHaveLength(1);
-    expect(h.sleeps).toContain(1000);
+    expect(h.sleeps).toContain(15000);
   });
 
   it("throws after 3 failures", async () => {
@@ -70,7 +70,7 @@ describe("open states client", () => {
     const err = await collect(h.client.billsSince("Ohio", new Date("2027-01-01"))).catch((e) => e);
     expect(err).toBeInstanceOf(OpenStatesError);
     expect(err.status).toBe(503);
-    expect(h.sleeps).toEqual(expect.arrayContaining([1000, 2000]));
+    expect(h.sleeps).toEqual(expect.arrayContaining([15000, 30000]));
   });
 
   it("does not retry other 4xx", async () => {
@@ -78,5 +78,14 @@ describe("open states client", () => {
     const err = await collect(h.client.billsSince("Ohio", new Date("2027-01-01"))).catch((e) => e);
     expect(err.status).toBe(401);
     expect(h.calls).toHaveLength(1);
+  });
+
+  it("starts at a given page and reports each finished page", async () => {
+    const h = harness([() => page(["c"], 3, 4), () => page(["d"], 4, 4)]);
+    const done: number[] = [];
+    const bills = await collect(h.client.billsSince("Ohio", new Date("2027-01-01"), { startPage: 3, onPageDone: (p) => done.push(p) }));
+    expect(bills.map((b) => b.id)).toEqual(["c", "d"]);
+    expect(new URL(h.calls[0].url).searchParams.get("page")).toBe("3");
+    expect(done).toEqual([3, 4]);
   });
 });

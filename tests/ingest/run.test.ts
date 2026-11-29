@@ -1,3 +1,4 @@
+import type { OSBill } from "@/lib/openstates/types";
 import type { SendMail } from "@/lib/mail/send";
 import { describe, it, expect, vi } from "vitest";
 import { eq } from "drizzle-orm";
@@ -72,7 +73,7 @@ describe("runIngest", () => {
     const s = await runIngest({ db, client, now: () => T1, jurisdictions: ["Texas", "Ohio"] });
     expect(s.failed).toEqual([{ jurisdiction: "Texas", error: "timeout" }]);
     expect(s.succeeded).toEqual(["Ohio"]);
-    const cursors = Object.fromEntries((await db.select().from(ingestCursors)).map((c) => [c.jurisdiction, c.lastSuccessAt.toISOString()]));
+    const cursors = Object.fromEntries((await db.select().from(ingestCursors)).map((c) => [c.jurisdiction, c.lastSuccessAt?.toISOString()]));
     expect(cursors.Texas).toBe(T0.toISOString());
     expect(cursors.Ohio).toBe(T1.toISOString());
   });
@@ -148,10 +149,10 @@ describe("review fixes", () => {
     expect(rows.map((r) => [r.id, r.backfilled])).toEqual([["new1", false], ["old1", true]]);
   });
 
-  it("default backfill date is 2026-09-01", async () => {
+  it("default backfill date is 2026-11-01", async () => {
     const { defaultBackfillSince } = await import("@/lib/ingest/run");
     delete process.env.BACKFILL_SINCE;
-    expect(defaultBackfillSince().toISOString()).toBe("2026-09-01T00:00:00.000Z");
+    expect(defaultBackfillSince().toISOString()).toBe("2026-11-01T00:00:00.000Z");
   });
 
   it("stops mid-state when the budget runs out, keeps that state's cursor, and finishes the run row", async () => {
@@ -172,7 +173,7 @@ describe("review fixes", () => {
     expect(s.skipped).toEqual(["Texas"]);
     expect(s.billsFound).toBeLessThan(15);
     const [c] = await db.select().from(ingestCursors);
-    expect(c.lastSuccessAt.toISOString()).toBe(T0.toISOString());
+    expect(c.lastSuccessAt?.toISOString()).toBe(T0.toISOString());
     const [run] = await db.select().from(ingestRuns);
     expect(run.finishedAt).not.toBeNull();
     expect(run.skipped).toEqual(["Texas"]);
@@ -191,5 +192,49 @@ describe("review fixes", () => {
     await runIngest({ db, client, now: () => new Date(t), jurisdictions: ["Ohio"] });
     const [b] = await db.select().from(bills);
     expect(b.firstSeenAt.toISOString()).toBe(new Date(T0.getTime() + 120_000).toISOString());
+  });
+});
+
+describe("resuming a big state across runs", () => {
+  /** Fake client with pages of 2 bills; each page costs 60s of clock. */
+  function pagedClient(pages: OSBill[][], clock: { t: number }) {
+    const calls: { since: Date; startPage: number }[] = [];
+    return {
+      calls,
+      async *billsSince(_j: string, since: Date, opts?: { startPage?: number; onPageDone?: (p: number) => void }) {
+        const start = opts?.startPage ?? 1;
+        calls.push({ since, startPage: start });
+        for (let p = start; p <= pages.length; p++) {
+          clock.t += 60_000;
+          for (const b of pages[p - 1]) yield b;
+          opts?.onPageDone?.(p);
+        }
+      },
+    };
+  }
+
+  it("remembers the next page when time runs out and continues from it next run", async () => {
+    const db = await createTestDb();
+    await seedTerms(db);
+    const pages = [1, 2, 3, 4, 5].map((p) => [osBill(`p${p}a`, "Ballot law"), osBill(`p${p}b`, "Voter law")]);
+    const clock = { t: T0.getTime() };
+    const client = pagedClient(pages, clock);
+    const s1 = await runIngest({ db, client, now: () => new Date(clock.t), jurisdictions: ["Ohio"], budgetMs: 150_000, backfillSince: new Date("2026-11-01") });
+    expect(s1.skipped).toEqual(["Ohio"]);
+    const [c1] = await db.select().from(ingestCursors);
+    expect(c1.lastSuccessAt).toBeNull();
+    expect(c1.nextPage).toBe(3); // pages 1-2 finished; page 3 arrived after the budget ran out
+    expect(c1.pendingSince?.toISOString()).toBe("2026-11-01T00:00:00.000Z");
+
+    clock.t += 3_600_000;
+    const s2 = await runIngest({ db, client, now: () => new Date(clock.t), jurisdictions: ["Ohio"], budgetMs: 400_000 });
+    expect(client.calls[1]).toEqual({ since: new Date("2026-11-01"), startPage: 3 });
+    expect(s2.succeeded).toEqual(["Ohio"]);
+    const [c2] = await db.select().from(ingestCursors);
+    expect(c2.nextPage).toBeNull();
+    expect(c2.pendingSince).toBeNull();
+    expect(c2.lastSuccessAt?.toISOString()).toBe(T0.toISOString()); // when the scan began
+    expect((await db.select().from(bills)).length).toBe(10);
+    expect((await db.select().from(bills)).every((b) => b.backfilled)).toBe(true);
   });
 });

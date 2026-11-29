@@ -82,6 +82,6 @@ export async function ingestNowAction(_: ActionState, fd: FormData): Promise<Act
   return done(
     `Checked ${s.succeeded.length} states, found ${s.billsFound} election bills (${s.newBills} new).` +
       (s.failed.length ? ` Failed: ${s.failed.map((f) => f.jurisdiction).join(", ")}.` : "") +
-      (s.skipped.length ? ` Ran out of time before ${s.skipped.length} states; click Check now again to continue.` : ""),
+      (s.skipped.length ? ` ${s.skipped.length} states left; the next scheduled run continues, or click Check now again.` : ""),
   );
 }

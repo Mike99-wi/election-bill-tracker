@@ -23,11 +23,11 @@ export async function seedTerms(db: DB, include = ["election", "ballot", "absent
 
 /** Fake client: map of jurisdiction -> bills, or an Error to throw. Records calls. */
 export function fakeClient(data: Record<string, OSBill[] | Error>) {
-  const calls: { jurisdiction: string; since: Date }[] = [];
+  const calls: { jurisdiction: string; since: Date; startPage?: number }[] = [];
   return {
     calls,
-    async *billsSince(jurisdiction: string, since: Date) {
-      calls.push({ jurisdiction, since });
+    async *billsSince(jurisdiction: string, since: Date, opts?: { startPage?: number }) {
+      calls.push({ jurisdiction, since, startPage: opts?.startPage });
       const d = data[jurisdiction] ?? [];
       if (d instanceof Error) throw d;
       for (const b of d) yield b;

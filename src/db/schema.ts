@@ -65,7 +65,12 @@ export const ingestRuns = pgTable("ingest_runs", {
 
 export const ingestCursors = pgTable("ingest_cursors", {
   jurisdiction: text("jurisdiction").primaryKey(),
-  lastSuccessAt: timestamp("last_success_at", { withTimezone: true }).notNull(),
+  /** Start time of the last scan that finished. Null until the first full scan completes. */
+  lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+  /** A scan cut short by the time limit: resume it from nextPage with the same "since". */
+  pendingSince: timestamp("pending_since", { withTimezone: true }),
+  pendingStartedAt: timestamp("pending_started_at", { withTimezone: true }),
+  nextPage: integer("next_page"),
 });
 
 export const digestRuns = pgTable("digest_runs", {

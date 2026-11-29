@@ -19,23 +19,25 @@ export type IngestSummary = {
 
 export type IngestDeps = {
   db: DB;
-  client: { billsSince(j: string, since: Date): AsyncIterable<OSBill> };
+  client: {
+    billsSince(j: string, since: Date, opts?: { startPage?: number; onPageDone?: (page: number) => void }): AsyncIterable<OSBill>;
+  };
   now?: () => Date;
   jurisdictions?: readonly string[];
   backfillSince?: Date;
   sendMail?: SendMail;
   /** Defaults to whether a Resend key is set. Without email, problems are only shown in Settings. */
   mailConfigured?: boolean;
-  /** Stop starting new jurisdictions after this long (default 270s, under Vercel Hobby's 300s limit). */
+  /** Stop starting new jurisdictions after this long (default 220s: leaves room under Vercel Hobby's 300s limit for a slow last request and rate-limit pauses). */
   budgetMs?: number;
 };
 
 const OVERLAP_MS = 2 * 24 * 60 * 60 * 1000;
 const ALERT_THRESHOLD = 5;
-const DEFAULT_BUDGET_MS = Number(process.env.INGEST_BUDGET_MS) || 270_000;
+const DEFAULT_BUDGET_MS = Number(process.env.INGEST_BUDGET_MS) || 220_000;
 
 export function defaultBackfillSince(): Date {
-  return new Date(process.env.BACKFILL_SINCE || "2026-09-01");
+  return new Date(process.env.BACKFILL_SINCE || "2026-11-01");
 }
 
 export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
@@ -54,24 +56,34 @@ export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
   try {
     const terms = await loadFilterTerms(db);
     const cursorRows = await db.select().from(ingestCursors);
-    const cursors = new Map(cursorRows.map((c) => [c.jurisdiction, c.lastSuccessAt]));
-
-    // Least recently checked first (never-checked before all), so a run cut short by the budget
-    // picks up where the last one stopped.
-    const ordered = [...jurisdictions].sort(
-      (a, b) => (cursors.get(a)?.getTime() ?? 0) - (cursors.get(b)?.getTime() ?? 0),
-    );
+    const cursors = new Map(cursorRows.map((c) => [c.jurisdiction, c]));
+    // Unfinished scans first, then least recently checked (never-checked before all),
+    // so runs cut short by the time limit keep making progress.
+    const rank = (j: string) => {
+      const c = cursors.get(j);
+      return c?.nextPage ? -1 : (c?.lastSuccessAt?.getTime() ?? 0);
+    };
+    const ordered = [...jurisdictions].sort((a, b) => rank(a) - rank(b));
     for (const jurisdiction of ordered) {
       if (now().getTime() - startedAt.getTime() >= budgetMs) {
         summary.skipped.push(jurisdiction);
         continue;
       }
       const cursor = cursors.get(jurisdiction);
-      const isBackfill = !cursor;
-      const since = cursor ? new Date(cursor.getTime() - OVERLAP_MS) : backfillSince;
+      const isBackfill = !cursor?.lastSuccessAt;
+      const resuming = Boolean(cursor?.nextPage && cursor.pendingSince);
+      const since = resuming
+        ? cursor!.pendingSince!
+        : cursor?.lastSuccessAt
+          ? new Date(cursor.lastSuccessAt.getTime() - OVERLAP_MS)
+          : backfillSince;
+      const scanStartedAt = resuming ? (cursor!.pendingStartedAt ?? startedAt) : startedAt;
+      const startPage = resuming ? cursor!.nextPage! : 1;
+      let lastPageDone = startPage - 1;
       let outOfTime = false;
       try {
-        for await (const raw of client.billsSince(jurisdiction, since)) {
+        const pages = client.billsSince(jurisdiction, since, { startPage, onPageDone: (p) => (lastPageDone = p) });
+        for await (const raw of pages) {
           if (now().getTime() - startedAt.getTime() >= budgetMs) {
             outOfTime = true;
             break;
@@ -106,13 +118,20 @@ export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
           if (existing.length === 0) summary.newBills++;
         }
         if (outOfTime) {
-          summary.skipped.push(jurisdiction); // partial progress kept; cursor unchanged so it's retried
+          // Remember where this scan got to; the next run continues from the first unfinished page.
+          const pending = { pendingSince: since, pendingStartedAt: scanStartedAt, nextPage: lastPageDone + 1 };
+          await db
+            .insert(ingestCursors)
+            .values({ jurisdiction, lastSuccessAt: cursor?.lastSuccessAt ?? null, ...pending })
+            .onConflictDoUpdate({ target: ingestCursors.jurisdiction, set: pending });
+          summary.skipped.push(jurisdiction);
           continue;
         }
+        const done = { lastSuccessAt: scanStartedAt, pendingSince: null, pendingStartedAt: null, nextPage: null };
         await db
           .insert(ingestCursors)
-          .values({ jurisdiction, lastSuccessAt: startedAt })
-          .onConflictDoUpdate({ target: ingestCursors.jurisdiction, set: { lastSuccessAt: startedAt } });
+          .values({ jurisdiction, ...done })
+          .onConflictDoUpdate({ target: ingestCursors.jurisdiction, set: done });
         summary.succeeded.push(jurisdiction);
       } catch (e) {
         summary.failed.push({ jurisdiction, error: (e as Error).message });

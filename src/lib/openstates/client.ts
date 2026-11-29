@@ -13,9 +13,20 @@ const BASE = "https://v3.openstates.org/bills";
 const INCLUDES = ["sponsorships", "abstracts", "sources", "versions", "actions"];
 const MAX_ATTEMPTS = 3;
 
-export type OpenStatesClient = {
-  billsSince(jurisdiction: string, since: Date): AsyncGenerator<OSBill>;
+export type BillsSinceOptions = {
+  /** Page to start from (to resume a scan cut short last time). */
+  startPage?: number;
+  /** Called after every bill on a page has been yielded. */
+  onPageDone?: (page: number) => void;
 };
+
+export type OpenStatesClient = {
+  billsSince(jurisdiction: string, since: Date, opts?: BillsSinceOptions): AsyncGenerator<OSBill>;
+};
+
+/** Open States free keys allow 10 requests a minute, so stay just under that. */
+export const MIN_INTERVAL_MS = 6500;
+const RATE_LIMIT_BACKOFF_MS = 15_000;
 
 export function createClient(opts: {
   apiKey: string;
@@ -27,7 +38,7 @@ export function createClient(opts: {
   const doFetch = opts.fetch ?? fetch;
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const now = opts.now ?? Date.now;
-  const minInterval = opts.minIntervalMs ?? 1000;
+  const minInterval = opts.minIntervalMs ?? MIN_INTERVAL_MS;
   let lastRequestAt: number | null = null;
 
   async function throttledGet(url: string): Promise<Response> {
@@ -55,17 +66,18 @@ export function createClient(opts: {
         message = `Open States request failed: ${(e as Error).message}`;
       }
       if (attempt >= MAX_ATTEMPTS) throw new OpenStatesError(message, status);
-      await sleep(1000 * 2 ** (attempt - 1));
+      await sleep(RATE_LIMIT_BACKOFF_MS * 2 ** (attempt - 1));
     }
   }
 
   return {
-    async *billsSince(jurisdiction, since) {
-      for (let page = 1; ; page++) {
+    async *billsSince(jurisdiction, since, o = {}) {
+      for (let page = o.startPage ?? 1; ; page++) {
         const params = new URLSearchParams({
           jurisdiction,
           updated_since: since.toISOString().slice(0, 10),
-          sort: "updated_desc",
+          // Oldest change first: a bill updated mid-scan moves to the end instead of being skipped.
+          sort: "updated_asc",
           per_page: "20",
           page: String(page),
         });
@@ -75,6 +87,7 @@ export function createClient(opts: {
           pagination: { page: number; max_page: number };
         };
         for (const bill of body.results) yield bill;
+        o.onPageDone?.(page);
         if (page >= body.pagination.max_page || body.results.length === 0) return;
       }
     },

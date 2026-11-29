@@ -8,10 +8,10 @@ The bill data comes from the [Open States API](https://docs.openstates.org/api-v
 
 ## How it works
 
-- **Daily check (about 6 AM Central):** `/api/cron/ingest` asks Open States for bills created or updated since each state's last successful check (with a 2-day overlap). It keeps the ones that match the election keyword lists and saves them. If a state fails, it's retried the next day. A run stops itself after about 4½ minutes, and the states it didn't reach go first the next time.
-- **Weekly digest (Monday about 7 AM Central):** `/api/cron/digest` emails the Monday email list the bills found since the last digest (not hidden ones), grouped by state and capped at 25 per state. Until Resend is set up it sends nothing.
-- **First load:** the first check of each state loads bills with any activity since `BACKFILL_SINCE` (default 2026-09-01), which covers prefiled 2027 bills and bills still moving in lame-duck sessions. Those bills are marked as backfill and never appear in a digest. An older bill that wakes up later (gets a new action) is picked up then, also without appearing in the digest.
-- **Timing:** schedules are in UTC, so the times shift an hour later during daylight saving (about 7 AM check, 8 AM digest).
+- **Daily check (8 runs, about 4–11 AM Central):** `/api/cron/ingest` asks Open States for bills created or updated since each state's last successful check (with a 2-day overlap). It keeps the ones that match the election keyword lists and saves them. Open States free keys allow 10 requests a minute, so the tracker waits 6½ seconds between requests and each run stops itself after about 3½ minutes. The next run continues where it stopped, including partway through a large state. A failed state is retried on the next run.
+- **Weekly digest (Mondays about 12:30 PM Central, after the morning checks):** `/api/cron/digest` emails the Monday email list the bills found since the last digest (not hidden ones), grouped by state and capped at 25 per state. Until Resend is set up it sends nothing.
+- **First load:** the first check of each state loads bills with any activity since `BACKFILL_SINCE` (default 2026-11-01), which covers prefiled 2027 bills and bills that moved in November lame-duck sessions. Those bills are marked as backfill and never appear in a digest. An older bill that wakes up later (gets a new action) is picked up then, also without appearing in the digest.
+- **Timing:** schedules are in UTC, so the times shift an hour later during daylight saving (checks about 5 AM to noon, digest about 1:30 PM).
 
 ## Environment variables
 
@@ -24,9 +24,9 @@ The bill data comes from the [Open States API](https://docs.openstates.org/api-v
 | `APP_URL` | The site's address, used for links in the email |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Optional. Set both to turn on the Monday email and problem alerts. `EMAIL_FROM` must be on a domain verified in Resend |
 | `ALERT_EMAIL` | Optional, comma-separated addresses for problem alerts (default: the Monday email list) |
-| `BACKFILL_SINCE` | Optional, first-load start date (YYYY-MM-DD, default 2026-09-01) |
+| `BACKFILL_SINCE` | Optional, first-load start date (YYYY-MM-DD, default 2026-11-01) |
 | `INGEST_JURISDICTIONS` | Optional, comma-separated states to limit checks while testing |
-| `INGEST_BUDGET_MS` | Optional, time budget per run (default 270000) |
+| `INGEST_BUDGET_MS` | Optional, time budget per run (default 220000) |
 
 ## Setup
 
