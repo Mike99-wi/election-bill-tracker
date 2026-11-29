@@ -1,6 +1,4 @@
 @import "tailwindcss";
-@import "@fontsource-variable/public-sans";
-@import "@fontsource-variable/source-serif-4";
 
 @theme {
   --font-sans: "Public Sans Variable", system-ui, sans-serif;
