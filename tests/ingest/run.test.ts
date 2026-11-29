@@ -1,3 +1,4 @@
+import type { SendMail } from "@/lib/mail/send";
 import { describe, it, expect, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { createTestDb } from "../helpers/testDb";
@@ -94,7 +95,7 @@ describe("runIngest", () => {
     ]);
     const js = ["A", "B", "C", "D", "E"];
     const client = fakeClient(Object.fromEntries(js.map((j) => [j, new Error("boom")])));
-    const sendMail = vi.fn(async () => {});
+    const sendMail = vi.fn<SendMail>(async () => {});
     await runIngest({ db, client, now: () => T0, jurisdictions: js, sendMail });
     expect(sendMail).toHaveBeenCalledTimes(1);
     expect(sendMail.mock.calls[0][0]).toMatchObject({ to: ["admin@co.com"], subject: "Bill tracker: ingest problem" });
@@ -103,7 +104,7 @@ describe("runIngest", () => {
   it("does not alert when fewer than 5 fail", async () => {
     const db = await createTestDb();
     await db.insert(users).values({ email: "admin@co.com", role: "admin" });
-    const sendMail = vi.fn(async () => {});
+    const sendMail = vi.fn<SendMail>(async () => {});
     await runIngest({ db, client: fakeClient({ A: new Error("x") }), now: () => T0, jurisdictions: ["A", "B"], sendMail });
     expect(sendMail).not.toHaveBeenCalled();
   });

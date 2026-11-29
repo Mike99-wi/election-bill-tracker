@@ -1,3 +1,4 @@
+import type { SendMail } from "@/lib/mail/send";
 import { describe, it, expect, vi } from "vitest";
 import { createTestDb } from "../helpers/testDb";
 import { sampleBill } from "../helpers/factories";
@@ -19,7 +20,7 @@ describe("runDigest", () => {
       sampleBill({ id: "new", identifier: "HB 3", firstSeenAt: new Date("2027-01-06T12:00:00Z") }),
     ]);
     await db.insert(ingestRuns).values({ startedAt: new Date("2027-01-11T12:00:00Z"), finishedAt: new Date("2027-01-11T12:05:00Z") });
-    const sendMail = vi.fn(async () => {});
+    const sendMail = vi.fn<SendMail>(async () => {});
     const now = new Date("2027-01-11T13:00:00Z");
     const r = await runDigest({ db, sendMail, now: () => now, appUrl: "https://x" });
     expect(r).toEqual({ sent: true, billCount: 1 });
@@ -39,7 +40,7 @@ describe("runDigest", () => {
     const db = await createTestDb();
     await db.insert(users).values({ email: "a@co.com", role: "admin" });
     await db.insert(bills).values([sampleBill({ id: "n1" }), sampleBill({ id: "b1", backfilled: true })]);
-    const sendMail = vi.fn(async () => {});
+    const sendMail = vi.fn<SendMail>(async () => {});
     const r = await runDigest({ db, sendMail, appUrl: "https://x" });
     expect(r.billCount).toBe(1);
   });
