@@ -2,9 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db/client";
-import { requireAdmin, requireUser } from "@/lib/auth/require";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { requireAdmin } from "@/lib/admin/require";
+import { ADMIN_COOKIE } from "@/lib/admin/session";
 import { addTerm, removeTerm, type TermType } from "@/lib/settings/terms";
-import { addUser, removeUser, setRole, setDigestOptIn } from "@/lib/settings/users";
+import { addRecipient, removeRecipient } from "@/lib/settings/recipients";
 import { rescanBills } from "@/lib/ingest/rescan";
 import { runIngest } from "@/lib/ingest/run";
 import { createClient } from "@/lib/openstates/client";
@@ -19,11 +22,11 @@ const done = (message: string): ActionState => {
 const fail = (e: unknown): ActionState => ({ ok: false, message: (e as Error).message });
 
 export async function addTermAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const admin = await requireAdmin();
+  await requireAdmin();
   const type = String(fd.get("type")) as TermType;
   if (!["include", "exclude", "subject"].includes(type)) return fail(new Error("Unknown list."));
-  await addTerm(getDb(), String(fd.get("term") ?? ""), type, admin.email);
-  return done("Added. Run a re-scan to apply it to bills already stored.");
+  await addTerm(getDb(), String(fd.get("term") ?? ""), type, "admin");
+  return done("Added. New bills are checked against it from now on; re-scan to update bills already on the site.");
 }
 
 export async function removeTermAction(fd: FormData) {
@@ -35,50 +38,28 @@ export async function removeTermAction(fd: FormData) {
 export async function rescanAction(_: ActionState): Promise<ActionState> {
   await requireAdmin();
   const r = await rescanBills(getDb());
-  return done(`Re-scan finished: ${r.kept} bills kept, ${r.removed} untriaged bills removed.`);
+  return done(`Re-scan finished: ${r.kept} bills kept, ${r.removed} bills that no longer match removed.`);
 }
 
-export async function addUserAction(_: ActionState, fd: FormData): Promise<ActionState> {
+export async function addRecipientAction(_: ActionState, fd: FormData): Promise<ActionState> {
   await requireAdmin();
   try {
-    await addUser(getDb(), {
-      email: String(fd.get("email") ?? ""),
-      name: String(fd.get("name") ?? ""),
-      role: fd.get("role") === "admin" ? "admin" : "member",
-    });
-    return done("Added. They can now sign in with that email.");
+    await addRecipient(getDb(), String(fd.get("email") ?? ""));
+    return done("Added to the Monday email.");
   } catch (e) {
     return fail(e);
   }
 }
 
-export async function removeUserAction(_: ActionState, fd: FormData): Promise<ActionState> {
+export async function removeRecipientAction(fd: FormData) {
   await requireAdmin();
-  try {
-    await removeUser(getDb(), String(fd.get("email")));
-    return done("Removed.");
-  } catch (e) {
-    return fail(e);
-  }
-}
-
-export async function setRoleAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requireAdmin();
-  try {
-    await setRole(getDb(), String(fd.get("email")), fd.get("role") === "admin" ? "admin" : "member");
-    return done("Role updated.");
-  } catch (e) {
-    return fail(e);
-  }
-}
-
-export async function setDigestAction(fd: FormData) {
-  const me = await requireUser();
-  const email = String(fd.get("email") ?? me.email);
-  if (email.toLowerCase() !== me.email.toLowerCase() && me.role !== "admin") return;
-  await setDigestOptIn(getDb(), email, fd.get("on") === "true");
+  await removeRecipient(getDb(), String(fd.get("email") ?? ""));
   revalidatePath("/settings");
-  revalidatePath("/account");
+}
+
+export async function signOutAdminAction() {
+  (await cookies()).delete(ADMIN_COOKIE);
+  redirect("/");
 }
 
 export async function ingestNowAction(_: ActionState, fd: FormData): Promise<ActionState> {

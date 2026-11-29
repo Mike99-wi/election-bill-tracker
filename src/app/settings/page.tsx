@@ -1,12 +1,13 @@
 import { desc } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { filterTerms, ingestRuns, users } from "@/db/schema";
-import { requireAdmin } from "@/lib/auth/require";
+import { filterTerms, ingestRuns, digestRecipients } from "@/db/schema";
+import { requireAdmin } from "@/lib/admin/require";
+import { isMailConfigured } from "@/lib/mail/send";
 import { Header } from "@/components/Header";
 import { ResultForm } from "./forms";
 import {
-  addTermAction, removeTermAction, rescanAction, addUserAction, removeUserAction,
-  setRoleAction, setDigestAction, ingestNowAction,
+  addTermAction, removeTermAction, rescanAction, addRecipientAction, removeRecipientAction,
+  signOutAdminAction, ingestNowAction,
 } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -23,19 +24,23 @@ const fmt = (d: Date | null) =>
 const input = "rounded border border-rule bg-white px-2 py-1.5 text-sm";
 
 export default async function SettingsPage() {
-  const me = await requireAdmin();
+  await requireAdmin();
   const db = getDb();
-  const [terms, team, runs] = await Promise.all([
+  const mailOn = isMailConfigured();
+  const [terms, recipients, runs] = await Promise.all([
     db.select().from(filterTerms).orderBy(filterTerms.term),
-    db.select().from(users).orderBy(users.email),
+    db.select().from(digestRecipients).orderBy(digestRecipients.email),
     db.select().from(ingestRuns).orderBy(desc(ingestRuns.startedAt)).limit(20),
   ]);
 
   return (
     <>
-      <Header user={me} />
+      <Header />
       <main className="mx-auto max-w-6xl space-y-14 px-6 py-8">
-        <h1 className="font-serif text-3xl font-semibold tracking-tight">Settings</h1>
+        <div className="flex items-baseline justify-between">
+          <h1 className="font-serif text-3xl font-semibold tracking-tight">Settings</h1>
+          <form action={signOutAdminAction}><button className="text-sm text-slate hover:text-ink">Lock Settings</button></form>
+        </div>
 
         <section>
           <h2 className="text-lg font-semibold">What counts as an election bill</h2>
@@ -64,55 +69,34 @@ export default async function SettingsPage() {
           </div>
           <div className="mt-6 max-w-xl">
             <p className="text-sm text-slate">
-              List changes apply to new bills automatically. Re-scan applies them to bills already stored; bills that no longer match are removed unless someone has triaged them.
+              List changes apply to new bills automatically. Re-scan applies them to bills already stored; bills that no longer match are removed unless they have a hearing date.
             </p>
             <ResultForm action={rescanAction} button="Re-scan stored bills" pendingLabel="Re-scanning…" className="mt-2" />
           </div>
         </section>
 
         <section>
-          <h2 className="text-lg font-semibold">Team</h2>
-          <p className="mt-1 text-sm text-slate">Only people listed here can sign in. Everyone with the digest on gets the Monday email.</p>
-          <table className="mt-4 w-full max-w-3xl text-sm">
-            <thead className="text-left text-slate">
-              <tr className="border-b border-rule"><th className="py-2 font-normal">Email</th><th className="font-normal">Role</th><th className="font-normal">Weekly digest</th><th /></tr>
-            </thead>
-            <tbody>
-              {team.map((u) => (
-                <tr key={u.id} className="border-b border-rule">
-                  <td className="py-2">{u.name ? `${u.name} (${u.email})` : u.email}</td>
-                  <td>
-                    <ResultForm action={setRoleAction} button="Change">
-                      <input type="hidden" name="email" value={u.email} />
-                      <select name="role" defaultValue={u.role} aria-label={`Role for ${u.email}`} className={input}>
-                        <option value="member">Member</option>
-                        <option value="admin">Admin</option>
-                      </select>
-                    </ResultForm>
-                  </td>
-                  <td>
-                    <form action={setDigestAction}>
-                      <input type="hidden" name="email" value={u.email} />
-                      <input type="hidden" name="on" value={String(!u.digestOptIn)} />
-                      <button className="hover:underline">{u.digestOptIn ? "On (turn off)" : "Off (turn on)"}</button>
-                    </form>
-                  </td>
-                  <td className="text-right">
-                    <ResultForm action={removeUserAction} button="Remove" className="justify-end">
-                      <input type="hidden" name="email" value={u.email} />
-                    </ResultForm>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <ResultForm action={addUserAction} button="Add person" className="mt-4 max-w-3xl">
-            <input name="email" type="email" required placeholder="name@yourcompany.com" aria-label="Email" className={`${input} flex-1`} />
-            <input name="name" placeholder="Name (optional)" aria-label="Name" className={input} />
-            <select name="role" aria-label="Role" className={input}>
-              <option value="member">Member</option>
-              <option value="admin">Admin</option>
-            </select>
+          <h2 className="text-lg font-semibold">Monday email</h2>
+          {!mailOn && (
+            <p className="mt-2 max-w-2xl rounded border border-rule bg-white p-3 text-sm">
+              Email is off. To turn it on, add <code>RESEND_API_KEY</code> and <code>EMAIL_FROM</code> in the Vercel project&apos;s environment variables and redeploy. You can add people below now; they&apos;ll start getting the email once it&apos;s on.
+            </p>
+          )}
+          <p className="mt-2 text-sm text-slate">Sent Monday mornings with the election bills found that week.</p>
+          <ul className="mt-3 max-w-xl divide-y divide-rule border-y border-rule text-sm">
+            {recipients.length === 0 && <li className="py-2 text-slate">No one yet.</li>}
+            {recipients.map((r) => (
+              <li key={r.email} className="flex items-center justify-between py-2">
+                {r.email}
+                <form action={removeRecipientAction}>
+                  <input type="hidden" name="email" value={r.email} />
+                  <button className="text-slate hover:text-red-700">Remove</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+          <ResultForm action={addRecipientAction} button="Add" className="mt-3 max-w-xl">
+            <input name="email" type="email" required placeholder="name@yourcompany.com" aria-label="Email to add" className={`${input} flex-1`} />
           </ResultForm>
         </section>
 

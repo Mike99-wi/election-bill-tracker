@@ -1,12 +1,15 @@
-import { and, asc, count, desc, eq, gte, ilike, lte, ne, or, type SQL } from "drizzle-orm";
-import { bills, triage, triageHistory, TRIAGE_STATUSES, type TriageStatus } from "@/db/schema";
+import { and, asc, count, desc, eq, gte, ilike, lte, or, type SQL } from "drizzle-orm";
+import { bills } from "@/db/schema";
 import type { DB } from "@/db/types";
 
 export const PAGE_SIZE = 50;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type BillFilters = {
   state?: string;
-  status?: TriageStatus | "open" | "all";
+  showHidden?: boolean;
+  /** Only bills first found in the last 7 days (not first-load bills). */
+  newOnly?: boolean;
   introducedFrom?: string;
   introducedTo?: string;
   q?: string;
@@ -16,12 +19,12 @@ export type BillFilters = {
 /** Parse URL search params into filters, ignoring anything invalid. */
 export function filtersFromParams(p: Record<string, string | string[] | undefined>): BillFilters {
   const one = (k: string) => (Array.isArray(p[k]) ? p[k]![0] : (p[k] as string | undefined))?.trim() || undefined;
-  const status = one("status");
   const date = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
   const page = Number(one("page"));
   return {
     state: one("state"),
-    status: status === "all" || status === "open" || TRIAGE_STATUSES.includes(status as TriageStatus) ? (status as BillFilters["status"]) : undefined,
+    showHidden: one("hidden") === "1",
+    newOnly: one("new") === "1",
     introducedFrom: date(one("from")),
     introducedTo: date(one("to")),
     q: one("q"),
@@ -29,11 +32,13 @@ export function filtersFromParams(p: Record<string, string | string[] | undefine
   };
 }
 
-export async function listBills(db: DB, f: BillFilters) {
+const newThisWeekCond = (now: Date) =>
+  and(eq(bills.hidden, false), eq(bills.backfilled, false), gte(bills.firstSeenAt, new Date(now.getTime() - WEEK_MS)))!;
+
+export async function listBills(db: DB, f: BillFilters, now: Date = new Date()) {
   const conds: SQL[] = [];
-  const status = f.status ?? "open";
-  if (status === "open") conds.push(ne(triage.status, "No action"));
-  else if (status !== "all") conds.push(eq(triage.status, status));
+  if (!f.showHidden) conds.push(eq(bills.hidden, false));
+  if (f.newOnly) conds.push(newThisWeekCond(now));
   if (f.state) conds.push(eq(bills.jurisdiction, f.state));
   if (f.introducedFrom) conds.push(gte(bills.introducedDate, f.introducedFrom));
   if (f.introducedTo) conds.push(lte(bills.introducedDate, f.introducedTo));
@@ -45,24 +50,20 @@ export async function listBills(db: DB, f: BillFilters) {
   const page = f.page ?? 1;
 
   const rows = await db
-    .select({ bill: bills, triage })
+    .select()
     .from(bills)
-    .innerJoin(triage, eq(triage.billId, bills.id))
     .where(where)
     .orderBy(desc(bills.introducedDate), asc(bills.jurisdiction), asc(bills.identifier))
     .limit(PAGE_SIZE)
     .offset((page - 1) * PAGE_SIZE);
-  const [{ total }] = await db.select({ total: count() }).from(bills).innerJoin(triage, eq(triage.billId, bills.id)).where(where);
-  const [{ newCount }] = await db.select({ newCount: count() }).from(triage).where(eq(triage.status, "New"));
-
-  return { rows: rows.map((r) => ({ ...r.bill, triage: r.triage })), total, newCount };
+  const [{ total }] = await db.select({ total: count() }).from(bills).where(where);
+  const [{ newThisWeek }] = await db.select({ newThisWeek: count() }).from(bills).where(newThisWeekCond(now));
+  return { rows, total, newThisWeek };
 }
 
 export async function getBill(db: DB, id: string) {
-  const [row] = await db.select({ bill: bills, triage }).from(bills).innerJoin(triage, eq(triage.billId, bills.id)).where(eq(bills.id, id));
-  if (!row) return null;
-  const history = await db.select().from(triageHistory).where(eq(triageHistory.billId, id)).orderBy(desc(triageHistory.changedAt), desc(triageHistory.id));
-  return { bill: row.bill, triage: row.triage, history };
+  const [row] = await db.select().from(bills).where(eq(bills.id, id));
+  return row ?? null;
 }
 
 export async function listStates(db: DB): Promise<string[]> {

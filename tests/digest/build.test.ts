@@ -20,7 +20,7 @@ describe("buildDigest", () => {
     const d = buildDigest({ bills: many, lastIngestAt: null, appUrl: APP });
     expect(d.text.match(/HB \d+/g)).toHaveLength(25);
     expect(d.text).toContain("+5 more on the site");
-    expect(d.html).toContain(`${APP}/?state=Texas&amp;status=New`);
+    expect(d.html).toContain(`${APP}/?state=Texas&amp;new=1`);
   });
 
   it("empty week", () => {

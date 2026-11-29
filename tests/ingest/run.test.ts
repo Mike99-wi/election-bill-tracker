@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { createTestDb } from "../helpers/testDb";
 import { osBill, seedTerms, fakeClient } from "../helpers/factories";
 import { runIngest } from "@/lib/ingest/run";
-import { bills, triage, ingestCursors, ingestRuns, users } from "@/db/schema";
+import { bills, ingestCursors, ingestRuns, digestRecipients } from "@/db/schema";
 
 const T0 = new Date("2027-01-10T12:00:00Z");
 const T1 = new Date("2027-01-11T12:00:00Z");
@@ -22,8 +22,7 @@ describe("runIngest", () => {
     const rows = await db.select().from(bills);
     expect(rows.map((r) => r.id)).toEqual(["b1"]);
     expect(rows[0].matchedTerms).toEqual(["ballot", "absentee"]);
-    const [t] = await db.select().from(triage);
-    expect(t.status).toBe("New");
+    expect(rows[0].hidden).toBe(false);
     const [run] = await db.select().from(ingestRuns);
     expect(run.finishedAt).not.toBeNull();
     expect(run.succeeded).toEqual(["Ohio"]);
@@ -45,12 +44,12 @@ describe("runIngest", () => {
     expect(client.calls[0].since.toISOString()).toBe("2026-11-01T00:00:00.000Z");
   });
 
-  it("preserves triage on re-ingest", async () => {
+  it("preserves hearing date and hidden flag on re-ingest", async () => {
     const db = await createTestDb();
     await seedTerms(db);
     await runIngest({ db, client: fakeClient({ Ohio: [osBill("b1", "Election code")] }), now: () => T0, jurisdictions: ["Ohio"] });
     const [before] = await db.select().from(bills);
-    await db.update(triage).set({ status: "Watching", notes: "call clerk" }).where(eq(triage.billId, "b1"));
+    await db.update(bills).set({ hearingDate: "2027-02-01", hidden: true }).where(eq(bills.id, "b1"));
     const updated = osBill("b1", "Election code", "Ohio", { latest_action_description: "Referred to Elections Committee" });
     const s = await runIngest({ db, client: fakeClient({ Ohio: [updated] }), now: () => T1, jurisdictions: ["Ohio"] });
     expect(s.newBills).toBe(0);
@@ -58,9 +57,8 @@ describe("runIngest", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].latestAction).toBe("Referred to Elections Committee");
     expect(rows[0].firstSeenAt.toISOString()).toBe(before.firstSeenAt.toISOString());
-    const [t] = await db.select().from(triage);
-    expect(t.status).toBe("Watching");
-    expect(t.notes).toBe("call clerk");
+    expect(rows[0].hearingDate).toBe("2027-02-01");
+    expect(rows[0].hidden).toBe(true);
   });
 
   it("failed jurisdiction keeps old cursor", async () => {
@@ -87,25 +85,36 @@ describe("runIngest", () => {
     expect(client.calls[0].since.toISOString()).toBe("2027-01-08T12:00:00.000Z");
   });
 
-  it("alerts admins when 5 fail", async () => {
+  it("alerts when 5 fail (to ALERT_EMAIL, else digest recipients)", async () => {
     const db = await createTestDb();
-    await db.insert(users).values([
-      { email: "admin@co.com", role: "admin" },
-      { email: "member@co.com", role: "member" },
-    ]);
+    await db.insert(digestRecipients).values({ email: "team@co.com" });
     const js = ["A", "B", "C", "D", "E"];
     const client = fakeClient(Object.fromEntries(js.map((j) => [j, new Error("boom")])));
     const sendMail = vi.fn<SendMail>(async () => {});
-    await runIngest({ db, client, now: () => T0, jurisdictions: js, sendMail });
+    await runIngest({ db, client, now: () => T0, jurisdictions: js, sendMail, mailConfigured: true });
     expect(sendMail).toHaveBeenCalledTimes(1);
-    expect(sendMail.mock.calls[0][0]).toMatchObject({ to: ["admin@co.com"], subject: "Bill tracker: ingest problem" });
+    expect(sendMail.mock.calls[0][0]).toMatchObject({ to: ["team@co.com"], subject: "Bill tracker: ingest problem" });
+    process.env.ALERT_EMAIL = "Ops@Co.com, it@co.com";
+    await runIngest({ db, client, now: () => T0, jurisdictions: js, sendMail, mailConfigured: true });
+    expect(sendMail.mock.calls[1][0].to).toEqual(["ops@co.com", "it@co.com"]);
+    delete process.env.ALERT_EMAIL;
+  });
+
+  it("skips alerts quietly when email isn't set up", async () => {
+    const db = await createTestDb();
+    await db.insert(digestRecipients).values({ email: "team@co.com" });
+    const js = ["A", "B", "C", "D", "E"];
+    const sendMail = vi.fn<SendMail>(async () => {});
+    const s = await runIngest({ db, client: fakeClient(Object.fromEntries(js.map((j) => [j, new Error("boom")]))), now: () => T0, jurisdictions: js, sendMail, mailConfigured: false });
+    expect(sendMail).not.toHaveBeenCalled();
+    expect(s.failed).toHaveLength(5);
   });
 
   it("does not alert when fewer than 5 fail", async () => {
     const db = await createTestDb();
-    await db.insert(users).values({ email: "admin@co.com", role: "admin" });
+    await db.insert(digestRecipients).values({ email: "team@co.com" });
     const sendMail = vi.fn<SendMail>(async () => {});
-    await runIngest({ db, client: fakeClient({ A: new Error("x") }), now: () => T0, jurisdictions: ["A", "B"], sendMail });
+    await runIngest({ db, client: fakeClient({ A: new Error("x") }), now: () => T0, jurisdictions: ["A", "B"], sendMail, mailConfigured: true });
     expect(sendMail).not.toHaveBeenCalled();
   });
 });

@@ -1,1 +1,0 @@
-ALTER TABLE "ingest_runs" ADD COLUMN "skipped" text[] DEFAULT '{}' NOT NULL;

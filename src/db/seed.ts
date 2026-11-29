@@ -1,5 +1,5 @@
 import { getDb } from "./client";
-import { filterTerms, users } from "./schema";
+import { filterTerms } from "./schema";
 
 export const STARTING_INCLUDE_TERMS = [
   "election", "voter", "voting", "ballot", "absentee", "mail-in", "early voting",
@@ -19,11 +19,7 @@ async function main() {
     ...STARTING_SUBJECTS.map((term) => ({ term, type: "subject" as const, addedBy: "seed" })),
   ];
   await db.insert(filterTerms).values(rows).onConflictDoNothing();
-  const admin = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
-  if (admin) {
-    await db.insert(users).values({ email: admin, role: "admin" }).onConflictDoNothing();
-  }
-  console.log(`Seeded ${rows.length} filter terms${admin ? ` and admin ${admin}` : ""}.`);
+  console.log(`Seeded ${rows.length} filter terms.`);
 }
 
 if (process.argv[1]?.endsWith("seed.ts")) main().then(() => process.exit(0));

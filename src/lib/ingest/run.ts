@@ -1,11 +1,11 @@
-import { eq, inArray } from "drizzle-orm";
-import { bills, triage, ingestRuns, ingestCursors, users } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { bills, ingestRuns, ingestCursors, digestRecipients } from "@/db/schema";
 import type { DB } from "@/db/types";
 import type { OSBill } from "@/lib/openstates/types";
 import { normalizeBill } from "@/lib/openstates/normalize";
 import { JURISDICTIONS } from "@/lib/openstates/jurisdictions";
 import { matchBill, loadFilterTerms } from "@/lib/filter/match";
-import { sendMail as defaultSendMail, type SendMail } from "@/lib/mail/send";
+import { sendMail as defaultSendMail, isMailConfigured, type SendMail } from "@/lib/mail/send";
 
 export type IngestSummary = {
   runId: number;
@@ -24,6 +24,8 @@ export type IngestDeps = {
   jurisdictions?: readonly string[];
   backfillSince?: Date;
   sendMail?: SendMail;
+  /** Defaults to whether a Resend key is set. Without email, problems are only shown in Settings. */
+  mailConfigured?: boolean;
   /** Stop starting new jurisdictions after this long (default 270s, under Vercel Hobby's 300s limit). */
   budgetMs?: number;
 };
@@ -42,6 +44,7 @@ export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
   const jurisdictions = deps.jurisdictions ?? JURISDICTIONS;
   const backfillSince = deps.backfillSince ?? defaultBackfillSince();
   const sendMail = deps.sendMail ?? defaultSendMail;
+  const mailOn = deps.mailConfigured ?? isMailConfigured();
   const startedAt = now();
 
   const [run] = await db.insert(ingestRuns).values({ startedAt }).returning({ id: ingestRuns.id });
@@ -100,7 +103,6 @@ export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
             // A bill created before this window (seen because it was updated) isn't "new" for the digest.
             .values({ id: bill.id, ...fields, firstSeenAt: now(), backfilled: isBackfill || new Date(raw.created_at) < since })
             .onConflictDoUpdate({ target: bills.id, set: fields });
-          await db.insert(triage).values({ billId: bill.id }).onConflictDoNothing();
           if (existing.length === 0) summary.newBills++;
         }
         if (outOfTime) {
@@ -123,21 +125,23 @@ export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
       .where(eq(ingestRuns.id, run.id));
 
     if (summary.failed.length >= ALERT_THRESHOLD) {
-      await alertAdmins(db, sendMail, `${summary.failed.length} of ${jurisdictions.length} states failed to load in today's run:\n\n${summary.failed.map((f) => `${f.jurisdiction}: ${f.error}`).join("\n")}\n\nThey will be retried on the next run.`);
+      if (mailOn) await alertTeam(db, sendMail, `${summary.failed.length} of ${jurisdictions.length} states failed to load in today's run:\n\n${summary.failed.map((f) => `${f.jurisdiction}: ${f.error}`).join("\n")}\n\nThey will be retried on the next run.`);
     }
     return summary;
   } catch (e) {
     const message = (e as Error).message;
     await db.update(ingestRuns).set({ finishedAt: now(), error: message }).where(eq(ingestRuns.id, run.id));
-    await alertAdmins(db, sendMail, `Today's bill ingest stopped with an error:\n\n${message}`).catch(() => {});
+    if (mailOn) await alertTeam(db, sendMail, `Today's bill ingest stopped with an error:\n\n${message}`).catch(() => {});
     throw e;
   }
 }
 
-async function alertAdmins(db: DB, sendMail: SendMail, text: string) {
-  const admins = await db.select({ email: users.email }).from(users).where(inArray(users.role, ["admin"]));
+/** Alerts go to ALERT_EMAIL (comma-separated) if set, otherwise to the digest recipients. */
+async function alertTeam(db: DB, sendMail: SendMail, text: string) {
+  const fromEnv = (process.env.ALERT_EMAIL ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  const to = fromEnv.length ? fromEnv : (await db.select({ email: digestRecipients.email }).from(digestRecipients)).map((r) => r.email);
   await sendMail({
-    to: admins.map((a) => a.email),
+    to,
     subject: "Bill tracker: ingest problem",
     text,
     html: `<pre style="font-family:inherit;white-space:pre-wrap">${text.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!)}</pre>`,

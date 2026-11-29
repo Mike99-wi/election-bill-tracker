@@ -8,16 +8,10 @@ import {
   boolean,
   integer,
   serial,
-  primaryKey,
   unique,
 } from "drizzle-orm/pg-core";
 
-export const TRIAGE_STATUSES = ["New", "Watching", "Letter", "Testify", "No action"] as const;
-export type TriageStatus = (typeof TRIAGE_STATUSES)[number];
-
-export const triageStatus = pgEnum("triage_status", TRIAGE_STATUSES);
 export const termType = pgEnum("term_type", ["include", "exclude", "subject"]);
-export const userRole = pgEnum("user_role", ["admin", "member"]);
 
 export type Sponsor = { name: string; primary: boolean };
 
@@ -40,29 +34,10 @@ export const bills = pgTable("bills", {
   firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   backfilled: boolean("backfilled").notNull().default(false),
-});
-
-export const triage = pgTable("triage", {
-  billId: text("bill_id")
-    .primaryKey()
-    .references(() => bills.id, { onDelete: "cascade" }),
-  status: triageStatus("status").notNull().default("New"),
+  /** Entered by the team by hand. */
   hearingDate: date("hearing_date"),
-  notes: text("notes").notNull().default(""),
-  updatedBy: text("updated_by"),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
-
-export const triageHistory = pgTable("triage_history", {
-  id: serial("id").primaryKey(),
-  billId: text("bill_id")
-    .notNull()
-    .references(() => bills.id, { onDelete: "cascade" }),
-  status: triageStatus("status").notNull(),
-  hearingDate: date("hearing_date"),
-  notes: text("notes").notNull(),
-  changedBy: text("changed_by").notNull(),
-  changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Hidden from the default list by the team (not relevant). */
+  hidden: boolean("hidden").notNull().default(false),
 });
 
 export const filterTerms = pgTable(
@@ -99,57 +74,9 @@ export const digestRuns = pgTable("digest_runs", {
   billCount: integer("bill_count").notNull(),
 });
 
-// Users: Auth.js adapter shape plus role and digest opt-in. Email is stored lowercased.
-export const users = pgTable("user", {
-  id: text("id")
-    .primaryKey()
-    .$defaultFn(() => crypto.randomUUID()),
-  name: text("name"),
-  email: text("email").notNull().unique(),
-  emailVerified: timestamp("emailVerified", { mode: "date" }),
-  image: text("image"),
-  role: userRole("role").notNull().default("member"),
-  digestOptIn: boolean("digest_opt_in").notNull().default(true),
+export const digestRecipients = pgTable("digest_recipients", {
+  email: text("email").primaryKey(), // stored lowercased
+  addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
 });
-
-export const accounts = pgTable(
-  "account",
-  {
-    userId: text("userId")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    type: text("type").notNull(),
-    provider: text("provider").notNull(),
-    providerAccountId: text("providerAccountId").notNull(),
-    refresh_token: text("refresh_token"),
-    access_token: text("access_token"),
-    expires_at: integer("expires_at"),
-    token_type: text("token_type"),
-    scope: text("scope"),
-    id_token: text("id_token"),
-    session_state: text("session_state"),
-  },
-  (t) => [primaryKey({ columns: [t.provider, t.providerAccountId] })],
-);
-
-export const sessions = pgTable("session", {
-  sessionToken: text("sessionToken").primaryKey(),
-  userId: text("userId")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  expires: timestamp("expires", { mode: "date" }).notNull(),
-});
-
-export const verificationTokens = pgTable(
-  "verificationToken",
-  {
-    identifier: text("identifier").notNull(),
-    token: text("token").notNull(),
-    expires: timestamp("expires", { mode: "date" }).notNull(),
-  },
-  (t) => [primaryKey({ columns: [t.identifier, t.token] })],
-);
 
 export type Bill = typeof bills.$inferSelect;
-export type Triage = typeof triage.$inferSelect;
-export type User = typeof users.$inferSelect;

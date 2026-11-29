@@ -1,60 +1,65 @@
 import { describe, it, expect } from "vitest";
-import { eq } from "drizzle-orm";
 import { createTestDb } from "../helpers/testDb";
 import { sampleBill } from "../helpers/factories";
-import { bills, triage } from "@/db/schema";
-import { listBills, getBill } from "@/lib/bills/query";
+import { bills } from "@/db/schema";
+import { listBills, getBill, filtersFromParams } from "@/lib/bills/query";
 import type { DB } from "@/db/types";
+
+const NOW = new Date("2027-01-10T15:00:00Z");
 
 async function seed(db: DB) {
   await db.insert(bills).values([
-    sampleBill({ id: "a", jurisdiction: "Ohio", identifier: "HB 1", title: "Ballot design", introducedDate: "2027-01-03" }),
-    sampleBill({ id: "b", jurisdiction: "Texas", identifier: "SB 2", title: "Canvass timing", abstract: "Sets drop box hours", introducedDate: "2027-01-05" }),
-    sampleBill({ id: "c", jurisdiction: "Texas", identifier: "HB 3", title: "Voter rolls", introducedDate: "2027-01-04" }),
+    sampleBill({ id: "a", jurisdiction: "Ohio", identifier: "HB 1", title: "Ballot design", introducedDate: "2027-01-03", firstSeenAt: new Date("2027-01-09T12:00:00Z") }),
+    sampleBill({ id: "b", jurisdiction: "Texas", identifier: "SB 2", title: "Canvass timing", abstract: "Sets drop box hours", introducedDate: "2027-01-05", firstSeenAt: new Date("2027-01-01T12:00:00Z") }),
+    sampleBill({ id: "c", jurisdiction: "Texas", identifier: "HB 3", title: "Voter rolls", introducedDate: "2027-01-04", hidden: true, firstSeenAt: new Date("2027-01-09T12:00:00Z") }),
+    sampleBill({ id: "d", jurisdiction: "Utah", identifier: "HB 4", title: "Old ballot law", introducedDate: "2026-02-01", backfilled: true, firstSeenAt: new Date("2027-01-09T12:00:00Z") }),
   ]);
-  await db.insert(triage).values([{ billId: "a" }, { billId: "b", status: "Watching" }, { billId: "c", status: "No action" }]);
 }
 
 describe("listBills", () => {
-  it("default hides No action, newest first", async () => {
+  it("hides hidden bills by default, newest first", async () => {
     const db = await createTestDb();
     await seed(db);
-    const r = await listBills(db, {});
-    expect(r.rows.map((x) => x.id)).toEqual(["b", "a"]);
-    expect(r.total).toBe(2);
-    expect(r.rows[0].triage.status).toBe("Watching");
+    const r = await listBills(db, {}, NOW);
+    expect(r.rows.map((x) => x.id)).toEqual(["b", "a", "d"]);
+    expect(r.total).toBe(3);
   });
-  it("filters by state and status", async () => {
+  it("can show hidden bills", async () => {
     const db = await createTestDb();
     await seed(db);
-    expect((await listBills(db, { state: "Texas", status: "all" })).rows.map((x) => x.id)).toEqual(["b", "c"]);
-    expect((await listBills(db, { status: "No action" })).rows.map((x) => x.id)).toEqual(["c"]);
+    expect((await listBills(db, { state: "Texas", showHidden: true }, NOW)).rows.map((x) => x.id)).toEqual(["b", "c"]);
   });
   it("filters by introduced date range", async () => {
     const db = await createTestDb();
     await seed(db);
-    expect((await listBills(db, { status: "all", introducedFrom: "2027-01-04", introducedTo: "2027-01-04" })).rows.map((x) => x.id)).toEqual(["c"]);
+    expect((await listBills(db, { showHidden: true, introducedFrom: "2027-01-04", introducedTo: "2027-01-04" }, NOW)).rows.map((x) => x.id)).toEqual(["c"]);
   });
-  it("search matches abstract", async () => {
+  it("search matches abstract and bill number", async () => {
     const db = await createTestDb();
     await seed(db);
-    expect((await listBills(db, { q: "drop box" })).rows.map((x) => x.id)).toEqual(["b"]);
+    expect((await listBills(db, { q: "drop box" }, NOW)).rows.map((x) => x.id)).toEqual(["b"]);
+    expect((await listBills(db, { q: "HB 1" }, NOW)).rows.map((x) => x.id)).toEqual(["a"]);
   });
-  it("newCount counts New regardless of page and filters", async () => {
+  it("newThisWeek counts visible, non-backfilled bills first seen in the last 7 days", async () => {
     const db = await createTestDb();
     await seed(db);
-    const r = await listBills(db, { state: "Texas", page: 5 });
-    expect(r.rows).toEqual([]);
-    expect(r.newCount).toBe(1);
+    const r = await listBills(db, { state: "Texas" }, NOW);
+    expect(r.newThisWeek).toBe(1); // only "a": b is older, c hidden, d backfilled
   });
-  it("getBill returns history newest first, or null", async () => {
+  it("newOnly limits to the same set", async () => {
     const db = await createTestDb();
     await seed(db);
-    const g = await getBill(db, "a");
-    expect(g?.bill.title).toBe("Ballot design");
-    expect(g?.history).toEqual([]);
+    expect((await listBills(db, { newOnly: true }, NOW)).rows.map((x) => x.id)).toEqual(["a"]);
+  });
+  it("getBill returns the bill or null", async () => {
+    const db = await createTestDb();
+    await seed(db);
+    expect((await getBill(db, "a"))?.title).toBe("Ballot design");
     expect(await getBill(db, "missing")).toBeNull();
-    await db.update(triage).set({ status: "Letter" }).where(eq(triage.billId, "a"));
-    expect((await getBill(db, "a"))?.triage.status).toBe("Letter");
+  });
+  it("filtersFromParams parses and ignores junk", () => {
+    expect(filtersFromParams({ state: "Ohio", hidden: "1", new: "1", from: "bad", to: "2027-01-02", page: "-3" })).toEqual({
+      state: "Ohio", showHidden: true, newOnly: true, introducedFrom: undefined, introducedTo: "2027-01-02", q: undefined, page: 1,
+    });
   });
 });

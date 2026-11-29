@@ -46,7 +46,7 @@ export function buildDigest(input: { bills: DigestBill[]; lastIngestAt: Date | n
     const list = byState.get(state)!.sort((a, b) => a.identifier.localeCompare(b.identifier, "en", { numeric: true }));
     const shown = list.slice(0, PER_STATE_CAP);
     const extra = list.length - shown.length;
-    const moreUrl = `${appUrl}/?state=${encodeURIComponent(state)}&status=New`;
+    const moreUrl = `${appUrl}/?state=${encodeURIComponent(state)}&new=1`;
     textParts.push(`${state} (${list.length})`);
     htmlParts.push(`<h3 style="margin:16px 0 4px">${esc(state)} (${list.length})</h3><ul style="margin:0;padding-left:18px">`);
     for (const b of shown) {
