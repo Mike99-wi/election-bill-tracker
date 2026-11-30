@@ -161,7 +161,7 @@ async function alertTeam(db: DB, sendMail: SendMail, text: string) {
   const to = fromEnv.length ? fromEnv : (await db.select({ email: digestRecipients.email }).from(digestRecipients)).map((r) => r.email);
   await sendMail({
     to,
-    subject: "Bill tracker: ingest problem",
+    subject: "State Election Monitor: problem checking bills",
     text,
     html: `<pre style="font-family:inherit;white-space:pre-wrap">${text.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!)}</pre>`,
   });

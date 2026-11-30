@@ -94,7 +94,7 @@ describe("runIngest", () => {
     const sendMail = vi.fn<SendMail>(async () => {});
     await runIngest({ db, client, now: () => T0, jurisdictions: js, sendMail, mailConfigured: true });
     expect(sendMail).toHaveBeenCalledTimes(1);
-    expect(sendMail.mock.calls[0][0]).toMatchObject({ to: ["team@co.com"], subject: "Bill tracker: ingest problem" });
+    expect(sendMail.mock.calls[0][0]).toMatchObject({ to: ["team@co.com"], subject: "State Election Monitor: problem checking bills" });
     process.env.ALERT_EMAIL = "Ops@Co.com, it@co.com";
     await runIngest({ db, client, now: () => T0, jurisdictions: js, sendMail, mailConfigured: true });
     expect(sendMail.mock.calls[1][0].to).toEqual(["ops@co.com", "it@co.com"]);

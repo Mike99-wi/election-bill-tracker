@@ -1,4 +1,4 @@
-# Election Bill Tracker
+# State Election Monitor
 
 An unlisted internal site that finds newly introduced election-related bills in all 50 states and DC every morning. The team can note a possible hearing date on any bill or hide bills that aren't relevant. A Monday email digest can be switched on later.
 

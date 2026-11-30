@@ -4,8 +4,8 @@ import "@fontsource-variable/source-serif-4";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Election Bill Tracker",
-  description: "Internal tracker for state election bills",
+  title: "State Election Monitor",
+  description: "Internal monitor for state election bills and election board meetings",
   robots: { index: false, follow: false },
 };
 
