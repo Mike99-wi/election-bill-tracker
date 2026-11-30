@@ -3,17 +3,19 @@
 @theme {
   --font-sans: "Public Sans Variable", system-ui, sans-serif;
   --font-serif: "Source Serif 4 Variable", Georgia, serif;
-  --color-paper: #f6f7f9;
-  --color-ink: #1c2433;
-  --color-slate: #5b6577;
-  --color-rule: #dde1e8;
-  --color-st-new: #2453a6;
+  /* Brand: navy #091F40 and red #C81F3F (from the organization's logo). */
+  --color-paper: #f5f6f8;
+  --color-ink: #091f40;
+  --color-slate: #556178;
+  --color-rule: #dbe0e8;
+  --color-brand-red: #c81f3f;
+  --color-st-new: #1f4f99;
   --color-st-watching: #8a5d00;
   --color-st-letter: #1f6f78;
-  --color-st-testify: #6b3fa0;
+  --color-st-testify: #c81f3f;
   --color-st-none: #6b7280;
 }
 
 html { background: var(--color-paper); color: var(--color-ink); }
 body { font-family: var(--font-sans); font-feature-settings: "tnum" 1; }
-:focus-visible { outline: 2px solid var(--color-st-new); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--color-brand-red); outline-offset: 2px; }

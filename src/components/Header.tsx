@@ -2,15 +2,15 @@ import Link from "next/link";
 
 export function Header() {
   return (
-    <header className="border-b border-rule bg-white">
-      <div className="mx-auto flex max-w-6xl items-center gap-6 px-6 py-3 text-sm">
-        <Link href="/" className="font-serif text-lg font-semibold tracking-tight">
+    <header className="border-b-4 border-brand-red bg-ink text-white">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-6 py-4 text-sm">
+        <Link href="/" className="font-serif text-xl font-semibold tracking-tight text-white">
           State Election Monitor
         </Link>
-        <nav className="flex gap-4 text-slate">
-          <Link href="/" className="hover:text-ink">Bills</Link>
-          <Link href="/meetings" className="hover:text-ink">Meetings</Link>
-          <Link href="/settings" className="hover:text-ink">Settings</Link>
+        <nav className="flex gap-5 text-white/80">
+          <Link href="/" className="hover:text-white">Bills</Link>
+          <Link href="/meetings" className="hover:text-white">Meetings</Link>
+          <Link href="/settings" className="hover:text-white">Settings</Link>
         </nav>
       </div>
     </header>

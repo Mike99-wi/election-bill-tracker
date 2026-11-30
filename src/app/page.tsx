@@ -31,7 +31,7 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
         <div className="flex flex-wrap items-baseline justify-between gap-4">
           <h1 className="font-serif text-3xl font-semibold tracking-tight">Bills</h1>
           {newThisWeek > 0 && !f.newOnly && (
-            <Link href="/?new=1" className="text-sm font-medium text-st-new hover:underline">
+            <Link href="/?new=1" className="rounded bg-brand-red px-2.5 py-1 text-sm font-semibold text-white hover:bg-brand-red/90">
               {newThisWeek} new this week
             </Link>
           )}
