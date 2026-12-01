@@ -50,6 +50,16 @@ describe("notice extraction", () => {
     ]);
   });
 
+  it("drops dates too far ahead to be a real comment deadline or hearing", async () => {
+    const h = harness([
+      () => ok({ notices: [{ title: "SS 091-26 scope statement", commentDeadline: "2029-05-01", hearingDate: "2028-01-10", publishedDate: "2026-11-01" }] }),
+    ]);
+    const [out] = await h.extract(source, new Date("2026-12-01T12:00:00Z"));
+    expect([out.commentDeadline, out.hearingDate, out.publishedDate]).toEqual([null, null, "2026-11-01"]);
+    const body = JSON.parse(String(h.calls[0].init.body));
+    expect(body.formats[0].prompt).toMatch(/expiration/i);
+  });
+
   it("reports Firecrawl errors", async () => {
     const h = harness([() => new Response("Payment required", { status: 402 })]);
     await expect(h.extract(source, new Date())).rejects.toThrow(/Firecrawl 402/);

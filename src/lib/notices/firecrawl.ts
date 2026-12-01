@@ -52,6 +52,7 @@ function prompt(source: { state: string; name: string }, today: string): string 
     `Only include notices published in the last 90 days or whose comment period or hearing is still ahead. ` +
     `For each give: title, agency, noticeType (for example Proposed rule, Emergency rule, Adopted rule, Scope statement, Hearing, Guidance document, AG opinion request, Procedures manual draft), ` +
     `a one-sentence summary, publishedDate, commentDeadline and hearingDate as YYYY-MM-DD, and a link to the notice itself (url). ` +
+    `commentDeadline is only the last day to submit public comments, and hearingDate only a scheduled public hearing. Never use an expiration date, a final-rule due date, an effective date or a review deadline for either. ` +
     `Use null for anything not shown. Do not invent notices or dates. If nothing qualifies, return an empty list.`
   );
 }
@@ -71,6 +72,11 @@ function cleanUrl(value: unknown, base: string): string | null {
     return null;
   }
 }
+
+/** Comment periods and hearings run weeks or months, not years; a date this far out is an expiration or due date. */
+const MAX_AHEAD_DAYS = 270;
+const nearFuture = (d: string | null, today: Date) =>
+  d && Date.parse(d) - today.getTime() <= MAX_AHEAD_DAYS * 86_400_000 ? d : null;
 
 export function createNoticeExtractor(opts: { apiKey: string; fetch?: typeof fetch }): NoticeExtractor {
   const doFetch = opts.fetch ?? fetch;
@@ -99,8 +105,8 @@ export function createNoticeExtractor(opts: { apiKey: string; fetch?: typeof fet
         noticeType: str(r.noticeType),
         summary: str(r.summary),
         publishedDate: day(r.publishedDate),
-        commentDeadline: day(r.commentDeadline),
-        hearingDate: day(r.hearingDate),
+        commentDeadline: nearFuture(day(r.commentDeadline), today),
+        hearingDate: nearFuture(day(r.hearingDate), today),
         url: cleanUrl(r.url, url),
       });
     }
