@@ -12,7 +12,9 @@ import { rescanBills } from "@/lib/ingest/rescan";
 import { runIngest } from "@/lib/ingest/run";
 import { createClient } from "@/lib/openstates/client";
 import { JURISDICTIONS } from "@/lib/openstates/jurisdictions";
-import { addSource, setSourceActive, removeSource } from "@/lib/settings/sources";
+import { addSource, setSourceActive, removeSource, addNoticeSource, setNoticeSourceActive, removeNoticeSource } from "@/lib/settings/sources";
+import { createNoticeExtractor } from "@/lib/notices/firecrawl";
+import { runNoticesCheck } from "@/lib/notices/run";
 import { createExtractor } from "@/lib/meetings/firecrawl";
 import { runMeetingsCheck } from "@/lib/meetings/run";
 import type { SourceKind } from "@/lib/meetings/sources";
@@ -133,6 +135,54 @@ export async function checkMeetingsNowAction(_: ActionState, fd: FormData): Prom
   revalidatePath("/meetings");
   return done(
     `Checked ${s.checked} page${s.checked === 1 ? "" : "s"}, found ${s.found} meetings.` +
+      (s.failed.length ? ` Failed: ${s.failed.map((f) => f.name).join(", ")}.` : "") +
+      (s.remaining ? ` ${s.remaining} more are due; the daily run will get them, or click again.` : "") +
+      (!id && s.checked === 0 && !s.failed.length ? " Every page was checked within the last week." : ""),
+  );
+}
+
+// ---- Notice pages ----
+
+export async function addNoticeSourceAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAdmin();
+  try {
+    await addNoticeSource(getDb(), {
+      state: String(fd.get("state") ?? ""),
+      name: String(fd.get("name") ?? ""),
+      url: String(fd.get("url") ?? ""),
+    });
+    return done("Added. It will be checked on the next daily run, or click Check.");
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function toggleNoticeSourceAction(fd: FormData) {
+  await requireAdmin();
+  await setNoticeSourceActive(getDb(), Number(fd.get("id")), fd.get("active") === "true");
+  revalidatePath("/settings");
+}
+
+export async function removeNoticeSourceAction(fd: FormData) {
+  await requireAdmin();
+  await removeNoticeSource(getDb(), Number(fd.get("id")));
+  revalidatePath("/settings");
+  revalidatePath("/notices");
+}
+
+export async function checkNoticesNowAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const apiKey = process.env.FIRECRAWL_API_KEY;
+  if (!apiKey) return fail(new Error("FIRECRAWL_API_KEY isn't set in Vercel."));
+  const id = Number(fd.get("id"));
+  const s = await runNoticesCheck({
+    db: getDb(),
+    extract: createNoticeExtractor({ apiKey }),
+    ...(id ? { sourceIds: [id], force: true } : {}),
+  });
+  revalidatePath("/notices");
+  return done(
+    `Checked ${s.checked} page${s.checked === 1 ? "" : "s"}, found ${s.found} notice${s.found === 1 ? "" : "s"}.` +
       (s.failed.length ? ` Failed: ${s.failed.map((f) => f.name).join(", ")}.` : "") +
       (s.remaining ? ` ${s.remaining} more are due; the daily run will get them, or click again.` : "") +
       (!id && s.checked === 0 && !s.failed.length ? " Every page was checked within the last week." : ""),

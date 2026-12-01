@@ -14,6 +14,7 @@ The bill data comes from the [Open States API](https://docs.openstates.org/api-v
 - **Timing:** schedules are in UTC, so the times shift an hour later during daylight saving (checks about 5 AM to noon, digest about 1:30 PM).
 
 - **Meetings (daily, about 1 PM Central):** `/api/cron/meetings` reads each board's meeting page through Firecrawl about once a week, a few pages per day, and lists upcoming meetings on the Meetings page and in the Monday email. The 27 starting pages are in `src/lib/meetings/sources.ts`; admins add, pause or remove pages in Settings. County boards marked "County board" only keep meetings with election items (or whose agenda isn't shown on the page).
+- **Notices (daily, about 2 PM Central):** `/api/cron/notices` reads each state notice page (registers, rulemaking pages, AG opinion requests) through Firecrawl about once a week and lists election rule notices with comment deadlines and hearing dates on the Notices page. Campaign finance, lobbying and ethics notices are left out. The 10 starting pages are in `src/lib/notices/sources.ts`; admins manage them in Settings. A `{year}` in an address is filled in with the current year.
 
 ## Environment variables
 

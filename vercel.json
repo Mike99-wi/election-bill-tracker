@@ -40,6 +40,10 @@
     {
       "path": "/api/cron/meetings",
       "schedule": "0 19 * * *"
+    },
+    {
+      "path": "/api/cron/notices",
+      "schedule": "0 20 * * *"
     }
   ]
 }

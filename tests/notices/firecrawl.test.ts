@@ -1,0 +1,57 @@
+import { describe, it, expect } from "vitest";
+import { createNoticeExtractor, sourceUrl } from "@/lib/notices/firecrawl";
+
+const ok = (json: unknown) => new Response(JSON.stringify({ success: true, data: { json } }), { status: 200 });
+
+function harness(responses: (() => Response)[]) {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const fetch = (async (url: string, init: RequestInit) => {
+    calls.push({ url: String(url), init });
+    return responses.shift()!();
+  }) as typeof globalThis.fetch;
+  return { calls, extract: createNoticeExtractor({ apiKey: "FC", fetch }) };
+}
+
+const source = { state: "Arizona", name: "Arizona Administrative Register", url: "https://example.gov/register/{year}/log.html" };
+
+describe("notice extraction", () => {
+  it("fills {year} in the page address", () => {
+    expect(sourceUrl("https://x.gov/{year}/a", new Date("2027-01-03T12:00:00Z"))).toBe("https://x.gov/2027/a");
+    expect(sourceUrl("https://x.gov/a", new Date("2027-01-03T12:00:00Z"))).toBe("https://x.gov/a");
+  });
+
+  it("asks for election notices only and returns cleaned notices", async () => {
+    const h = harness([
+      () =>
+        ok({
+          notices: [
+            {
+              title: "Proposed rules on electronic pollbooks", agency: "Secretary of State", noticeType: "Proposed rule",
+              summary: "Sets pollbook standards", publishedDate: "2026-11-20", commentDeadline: "2026-12-21",
+              hearingDate: "not listed", url: "/notices/R26-101.pdf",
+            },
+            { title: "  " },
+          ],
+        }),
+    ]);
+    const out = await h.extract(source, new Date("2026-12-01T12:00:00Z"));
+    const body = JSON.parse(String(h.calls[0].init.body));
+    expect(body.url).toBe("https://example.gov/register/2026/log.html");
+    expect(body.formats[0].schema.properties.notices.type).toBe("array");
+    expect(body.formats[0].prompt).toContain("Arizona");
+    expect(body.formats[0].prompt).toContain("2026-12-01");
+    expect(body.formats[0].prompt).toMatch(/campaign finance/i);
+    expect(out).toEqual([
+      {
+        title: "Proposed rules on electronic pollbooks", agency: "Secretary of State", noticeType: "Proposed rule",
+        summary: "Sets pollbook standards", publishedDate: "2026-11-20", commentDeadline: "2026-12-21",
+        hearingDate: null, url: "https://example.gov/notices/R26-101.pdf",
+      },
+    ]);
+  });
+
+  it("reports Firecrawl errors", async () => {
+    const h = harness([() => new Response("Payment required", { status: 402 })]);
+    await expect(h.extract(source, new Date())).rejects.toThrow(/Firecrawl 402/);
+  });
+});

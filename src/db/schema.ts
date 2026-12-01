@@ -126,3 +126,42 @@ export const meetings = pgTable(
 
 export type MeetingSource = typeof meetingSources.$inferSelect;
 export type Meeting = typeof meetings.$inferSelect;
+
+// ---- Notices (proposed election rules and other comment opportunities, read via Firecrawl) ----
+
+export const noticeSources = pgTable("notice_sources", {
+  id: serial("id").primaryKey(),
+  state: text("state").notNull(),
+  name: text("name").notNull(),
+  /** May contain {year}, replaced with the current year when the page is checked. */
+  url: text("url").notNull(),
+  active: boolean("active").notNull().default(true),
+  lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  lastFound: integer("last_found"),
+});
+
+export const notices = pgTable(
+  "notices",
+  {
+    id: serial("id").primaryKey(),
+    sourceId: integer("source_id")
+      .notNull()
+      .references(() => noticeSources.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    agency: text("agency"),
+    /** e.g. Proposed rule, Scope statement, Guidance document, AG opinion request, Procedures manual draft */
+    noticeType: text("notice_type"),
+    summary: text("summary"),
+    publishedDate: date("published_date"),
+    commentDeadline: date("comment_deadline"),
+    hearingDate: date("hearing_date"),
+    url: text("url"),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique().on(t.sourceId, t.title)],
+);
+
+export type NoticeSource = typeof noticeSources.$inferSelect;
+export type Notice = typeof notices.$inferSelect;

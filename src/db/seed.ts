@@ -38,3 +38,14 @@ export async function seedMeetingSourcesIfEmpty(db: DB): Promise<boolean> {
   await db.insert(meetingSources).values(STARTING_SOURCES);
   return true;
 }
+
+import { noticeSources } from "./schema";
+import { STARTING_NOTICE_SOURCES } from "@/lib/notices/sources";
+
+/** Adds the starting notice pages only if none exist yet, so edits made in Settings stick. */
+export async function seedNoticeSourcesIfEmpty(db: DB): Promise<boolean> {
+  const [{ n }] = await db.select({ n: count() }).from(noticeSources);
+  if (n > 0) return false;
+  await db.insert(noticeSources).values(STARTING_NOTICE_SOURCES);
+  return true;
+}

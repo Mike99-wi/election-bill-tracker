@@ -26,3 +26,28 @@ export async function setSourceActive(db: DB, id: number, active: boolean) {
 export async function removeSource(db: DB, id: number) {
   await db.delete(meetingSources).where(eq(meetingSources.id, id));
 }
+
+// ---- Notice pages ----
+import { noticeSources } from "@/db/schema";
+
+export async function addNoticeSource(db: DB, s: { state: string; name: string; url: string }) {
+  const name = s.name.trim();
+  if (!name) throw new Error("Enter a name for this page.");
+  if (!(JURISDICTIONS as readonly string[]).includes(s.state)) throw new Error("Pick a state.");
+  const raw = s.url.trim();
+  try {
+    const url = new URL(raw.replaceAll("{year}", "2000"));
+    if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error();
+  } catch {
+    throw new Error("Enter the page's full web address, starting with https://");
+  }
+  await db.insert(noticeSources).values({ state: s.state, name, url: raw });
+}
+
+export async function setNoticeSourceActive(db: DB, id: number, active: boolean) {
+  await db.update(noticeSources).set({ active }).where(eq(noticeSources.id, id));
+}
+
+export async function removeNoticeSource(db: DB, id: number) {
+  await db.delete(noticeSources).where(eq(noticeSources.id, id));
+}

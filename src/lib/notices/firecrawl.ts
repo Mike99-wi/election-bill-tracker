@@ -1,0 +1,109 @@
+import { FirecrawlError } from "@/lib/meetings/firecrawl";
+
+export type ExtractedNotice = {
+  title: string;
+  agency: string | null;
+  noticeType: string | null;
+  summary: string | null;
+  publishedDate: string | null; // YYYY-MM-DD
+  commentDeadline: string | null;
+  hearingDate: string | null;
+  url: string | null;
+};
+
+export type NoticeExtractor = (source: { state: string; name: string; url: string }, today: Date) => Promise<ExtractedNotice[]>;
+
+const SCHEMA = {
+  type: "object",
+  properties: {
+    notices: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          title: { type: "string" },
+          agency: { type: ["string", "null"] },
+          noticeType: { type: ["string", "null"] },
+          summary: { type: ["string", "null"] },
+          publishedDate: { type: ["string", "null"], description: "YYYY-MM-DD" },
+          commentDeadline: { type: ["string", "null"], description: "YYYY-MM-DD" },
+          hearingDate: { type: ["string", "null"], description: "YYYY-MM-DD" },
+          url: { type: ["string", "null"] },
+        },
+        required: ["title"],
+      },
+    },
+  },
+  required: ["notices"],
+};
+
+/** Replaces {year} so yearly pages (like Arizona's filing log) keep working in January. */
+export function sourceUrl(url: string, today: Date): string {
+  return url.replaceAll("{year}", String(today.getUTCFullYear()));
+}
+
+function prompt(source: { state: string; name: string }, today: string): string {
+  return (
+    `This page is "${source.name}" in ${source.state}. Today is ${today}. ` +
+    `List notices on this page that invite public comment or announce a rule change about how elections are run in ${source.state}: ` +
+    `proposed, emergency or adopted administrative rules, scope statements, rule hearings, draft guidance documents or procedures manuals, ` +
+    `and requests for attorney general opinions, from the state's election agency (Secretary of State, elections board or commission, Lieutenant Governor's elections division) or about elections. ` +
+    `Leave out everything from other agencies unless it is about elections. Leave out campaign finance, lobbying and ethics matters. ` +
+    `Only include notices published in the last 90 days or whose comment period or hearing is still ahead. ` +
+    `For each give: title, agency, noticeType (for example Proposed rule, Emergency rule, Adopted rule, Scope statement, Hearing, Guidance document, AG opinion request, Procedures manual draft), ` +
+    `a one-sentence summary, publishedDate, commentDeadline and hearingDate as YYYY-MM-DD, and a link to the notice itself (url). ` +
+    `Use null for anything not shown. Do not invent notices or dates. If nothing qualifies, return an empty list.`
+  );
+}
+
+const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+const day = (v: unknown) => {
+  const s = str(v);
+  return s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) ? s : null;
+};
+function cleanUrl(value: unknown, base: string): string | null {
+  const s = str(value);
+  if (!s) return null;
+  try {
+    const u = new URL(s, base);
+    return u.protocol === "http:" || u.protocol === "https:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function createNoticeExtractor(opts: { apiKey: string; fetch?: typeof fetch }): NoticeExtractor {
+  const doFetch = opts.fetch ?? fetch;
+  return async (source, today) => {
+    const url = sourceUrl(source.url, today);
+    const res = await doFetch("https://api.firecrawl.dev/v2/scrape", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${opts.apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        url,
+        formats: [{ type: "json", schema: SCHEMA, prompt: prompt(source, today.toISOString().slice(0, 10)) }],
+        onlyMainContent: false,
+        maxAge: 86_400_000,
+        timeout: 60_000,
+      }),
+    });
+    if (!res.ok) throw new FirecrawlError(`Firecrawl ${res.status}: ${(await res.text()).slice(0, 200)}`, res.status);
+    const body = (await res.json()) as { data?: { json?: { notices?: unknown[] } } };
+    const out: ExtractedNotice[] = [];
+    for (const r of (body.data?.json?.notices ?? []) as Record<string, unknown>[]) {
+      const title = str(r.title);
+      if (!title) continue;
+      out.push({
+        title,
+        agency: str(r.agency),
+        noticeType: str(r.noticeType),
+        summary: str(r.summary),
+        publishedDate: day(r.publishedDate),
+        commentDeadline: day(r.commentDeadline),
+        hearingDate: day(r.hearingDate),
+        url: cleanUrl(r.url, url),
+      });
+    }
+    return out;
+  };
+}
