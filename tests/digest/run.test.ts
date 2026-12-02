@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import type { SendMail } from "@/lib/mail/send";
 import { createTestDb } from "../helpers/testDb";
 import { sampleBill } from "../helpers/factories";
-import { runDigest } from "@/lib/digest/run";
+import { runDigest, sendTestDigest } from "@/lib/digest/run";
 import { bills, digestRuns, digestRecipients, ingestRuns, meetingSources, meetings, noticeSources, notices } from "@/db/schema";
 
 describe("runDigest", () => {
@@ -72,14 +72,42 @@ describe("runDigest", () => {
     await db.insert(digestRecipients).values({ email: "a@co.com" });
     const [src] = await db.insert(noticeSources).values({ state: "Iowa", name: "Rules", url: "https://i.gov" }).returning();
     await db.insert(notices).values([
-      { sourceId: src.id, title: "Due in two weeks", commentDeadline: "2027-01-25" },
-      { sourceId: src.id, title: "Due in two months", commentDeadline: "2027-03-15" },
+      { sourceId: src.id, title: "Due in two weeks", commentDeadline: "2027-01-25", firstSeenAt: new Date("2026-12-01T00:00:00Z") },
+      { sourceId: src.id, title: "Due in two months", commentDeadline: "2027-03-15", firstSeenAt: new Date("2026-12-01T00:00:00Z") },
+      { sourceId: src.id, title: "Found this week", firstSeenAt: new Date("2027-01-09T00:00:00Z") },
     ]);
     const sendMail = vi.fn<SendMail>(async () => {});
     await runDigest({ db, sendMail, mailConfigured: true, now: () => new Date("2027-01-11T18:30:00Z"), appUrl: "https://x" });
     const text = sendMail.mock.calls[0][0].text;
     expect(text).toContain("Due in two weeks");
+    expect(text).toContain("Found this week");
     expect(text).not.toContain("Due in two months");
+  });
+
+  it("sends a test email to one address with the last 7 days of bills, without affecting the Monday email", async () => {
+    const db = await createTestDb();
+    await db.insert(digestRecipients).values({ email: "team@co.com" });
+    await db.insert(digestRuns).values({ sentAt: new Date("2027-01-10T00:00:00Z"), billCount: 0 });
+    await db.insert(bills).values([
+      sampleBill({ id: "b-recent", identifier: "HB 7", firstSeenAt: new Date("2027-01-08T00:00:00Z") }),
+      sampleBill({ id: "b-old", identifier: "HB 8", firstSeenAt: new Date("2026-12-20T00:00:00Z") }),
+    ]);
+    const sendMail = vi.fn<SendMail>(async () => {});
+    const r = await sendTestDigest({ db, sendMail, mailConfigured: true, now: () => new Date("2027-01-11T15:00:00Z"), appUrl: "https://x", to: " Mike@Co.com " });
+    expect(r.billCount).toBe(1);
+    const msg = sendMail.mock.calls[0][0];
+    expect(msg.to).toEqual(["mike@co.com"]);
+    expect(msg.subject).toMatch(/^\[Test\] /);
+    expect(msg.text).toContain("HB 7");
+    expect(msg.text).not.toContain("HB 8");
+    expect((await db.select().from(digestRuns)).length).toBe(1);
+  });
+
+  it("explains why a test email can't be sent", async () => {
+    const db = await createTestDb();
+    const sendMail = vi.fn<SendMail>(async () => {});
+    await expect(sendTestDigest({ db, sendMail, mailConfigured: false, appUrl: "https://x", to: "a@co.com" })).rejects.toThrow(/RESEND_API_KEY/);
+    await expect(sendTestDigest({ db, sendMail, mailConfigured: true, appUrl: "https://x", to: "nope" })).rejects.toThrow(/email address/);
   });
 });
 

@@ -40,8 +40,11 @@ export async function listNoticeStates(db: DB): Promise<string[]> {
   return rows.map((r) => r.s);
 }
 
-/** Visible notices whose comment deadline or hearing falls between today and until (inclusive), soonest first. */
-export async function listUpcomingNoticeDates(db: DB, w: { today: string; until: string }) {
+/**
+ * For the Monday email: visible notices found since newSince that aren't already closed, plus those whose comment deadline or hearing
+ * falls between today and until (inclusive). Dated ones first, soonest first.
+ */
+export async function listDigestNotices(db: DB, w: { today: string; until: string; newSince: Date }) {
   const inWindow = (c: AnyPgColumn) => sql`(${c} >= ${w.today} and ${c} <= ${w.until})`;
   const next = sql`least(case when ${inWindow(notices.hearingDate)} then ${notices.hearingDate} end,
     case when ${inWindow(notices.commentDeadline)} then ${notices.commentDeadline} end)`;
@@ -49,7 +52,14 @@ export async function listUpcomingNoticeDates(db: DB, w: { today: string; until:
     .select({ notice: notices, source: noticeSources })
     .from(notices)
     .innerJoin(noticeSources, eq(noticeSources.id, notices.sourceId))
-    .where(and(eq(notices.hidden, false), sql`(${inWindow(notices.hearingDate)} or ${inWindow(notices.commentDeadline)})`))
-    .orderBy(sql`${next} asc`, asc(notices.id));
+    .where(
+      and(
+        eq(notices.hidden, false),
+        sql`(${inWindow(notices.hearingDate)} or ${inWindow(notices.commentDeadline)} or (${notices.firstSeenAt} >= ${w.newSince} and (
+          ${notices.commentDeadline} >= ${w.today} or ${notices.hearingDate} >= ${w.today}
+          or (${notices.commentDeadline} is null and ${notices.hearingDate} is null))))`,
+      ),
+    )
+    .orderBy(sql`${next} asc nulls last`, asc(notices.id));
   return rows.map((r) => ({ ...r.notice, source: r.source }));
 }

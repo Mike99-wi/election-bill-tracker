@@ -9,7 +9,7 @@ import { ResultForm } from "./forms";
 import {
   addTermAction, removeTermAction, rescanAction, addRecipientAction, removeRecipientAction,
   signOutAdminAction, ingestNowAction, addSourceAction, toggleSourceAction, removeSourceAction, checkMeetingsNowAction,
-  addNoticeSourceAction, toggleNoticeSourceAction, removeNoticeSourceAction, checkNoticesNowAction,
+  addNoticeSourceAction, toggleNoticeSourceAction, removeNoticeSourceAction, checkNoticesNowAction, sendTestEmailAction,
 } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -102,6 +102,13 @@ export default async function SettingsPage() {
           </ul>
           <ResultForm action={addRecipientAction} button="Add" className="mt-3 max-w-xl">
             <input name="email" type="email" required placeholder="name@yourcompany.com" aria-label="Email to add" className={`${input} flex-1`} />
+          </ResultForm>
+          <h3 className="mt-6 font-medium">Send a test email</h3>
+          <p className="mt-1 max-w-xl text-sm text-slate">
+            Sends the email as it would look right now to one address: bills found in the last 7 days, notices new this week or due in the next 3 weeks, and meetings in the next 14 days. It doesn&apos;t change the Monday schedule.
+          </p>
+          <ResultForm action={sendTestEmailAction} button="Send test email" pendingLabel="Sending…" className="mt-3 max-w-xl">
+            <input name="email" type="email" required placeholder="you@yourcompany.com" aria-label="Send test email to" className={`${input} flex-1`} />
           </ResultForm>
         </section>
 

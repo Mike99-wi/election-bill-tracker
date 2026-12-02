@@ -15,6 +15,7 @@ import { JURISDICTIONS } from "@/lib/openstates/jurisdictions";
 import { addSource, setSourceActive, removeSource, addNoticeSource, setNoticeSourceActive, removeNoticeSource } from "@/lib/settings/sources";
 import { createNoticeExtractor } from "@/lib/notices/firecrawl";
 import { runNoticesCheck } from "@/lib/notices/run";
+import { sendTestDigest } from "@/lib/digest/run";
 import { createExtractor } from "@/lib/meetings/firecrawl";
 import { runMeetingsCheck } from "@/lib/meetings/run";
 import type { SourceKind } from "@/lib/meetings/sources";
@@ -187,4 +188,17 @@ export async function checkNoticesNowAction(_: ActionState, fd: FormData): Promi
       (s.remaining ? ` ${s.remaining} more are due; the daily run will get them, or click again.` : "") +
       (!id && s.checked === 0 && !s.failed.length ? " Every page was checked within the last week." : ""),
   );
+}
+
+export async function sendTestEmailAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const appUrl = process.env.APP_URL;
+  if (!appUrl) return fail(new Error("APP_URL isn't set in Vercel; the email's links need it."));
+  try {
+    const to = String(fd.get("email") ?? "");
+    const { billCount } = await sendTestDigest({ db: getDb(), appUrl, to });
+    return done(`Test email sent to ${to.trim()} with ${billCount} bill${billCount === 1 ? "" : "s"} from the last 7 days. It can take a minute to arrive; check spam if it doesn't.`);
+  } catch (e) {
+    return fail(e);
+  }
 }

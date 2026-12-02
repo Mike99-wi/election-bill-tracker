@@ -1,8 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { createTestDb } from "../helpers/testDb";
 import { noticeSources, notices } from "@/db/schema";
-import { listNotices, listUpcomingNoticeDates } from "@/lib/notices/query";
+import { listNotices, listDigestNotices } from "@/lib/notices/query";
 import { setNoticeHidden } from "@/lib/notices/update";
+
+const OLD = new Date("2026-10-01T00:00:00Z");
 
 describe("listNotices", () => {
   it("splits open and closed notices, open ones by soonest deadline, filtered by state", async () => {
@@ -49,18 +51,20 @@ describe("listNotices", () => {
     await expect(setNoticeHidden(db, 9999, true)).rejects.toThrow(/no longer on the site/);
   });
 
-  it("lists visible deadlines and hearings within a window for the Monday email", async () => {
+  it("lists visible new notices and coming deadlines and hearings for the Monday email", async () => {
     const db = await createTestDb();
     const [src] = await db.insert(noticeSources).values({ state: "Iowa", name: "Rules", url: "https://a.gov" }).returning();
     const [, , hidden] = await db.insert(notices).values([
-      { sourceId: src.id, title: "Deadline soon", commentDeadline: "2026-12-10" },
-      { sourceId: src.id, title: "Hearing soon, deadline later", hearingDate: "2026-12-08", commentDeadline: "2027-01-30" },
-      { sourceId: src.id, title: "Hidden soon", commentDeadline: "2026-12-09" },
-      { sourceId: src.id, title: "Too far", commentDeadline: "2027-01-30" },
-      { sourceId: src.id, title: "Past", commentDeadline: "2026-11-30" },
+      { sourceId: src.id, title: "Deadline soon", commentDeadline: "2026-12-10", firstSeenAt: OLD },
+      { sourceId: src.id, title: "Hearing soon, deadline later", hearingDate: "2026-12-08", commentDeadline: "2027-01-30", firstSeenAt: OLD },
+      { sourceId: src.id, title: "Hidden soon", commentDeadline: "2026-12-09", firstSeenAt: OLD },
+      { sourceId: src.id, title: "Too far", commentDeadline: "2027-01-30", firstSeenAt: OLD },
+      { sourceId: src.id, title: "Past", commentDeadline: "2026-11-30", firstSeenAt: OLD },
+      { sourceId: src.id, title: "New, no dates", firstSeenAt: new Date("2026-11-30T15:00:00Z") },
+      { sourceId: src.id, title: "New but already closed", commentDeadline: "2026-11-25", firstSeenAt: new Date("2026-11-30T15:00:00Z") },
     ]).returning();
     await setNoticeHidden(db, hidden.id, true);
-    const rows = await listUpcomingNoticeDates(db, { today: "2026-12-02", until: "2026-12-23" });
-    expect(rows.map((r) => r.title)).toEqual(["Hearing soon, deadline later", "Deadline soon"]);
+    const rows = await listDigestNotices(db, { today: "2026-12-02", until: "2026-12-23", newSince: new Date("2026-11-25T00:00:00Z") });
+    expect(rows.map((r) => r.title)).toEqual(["Hearing soon, deadline later", "Deadline soon", "New, no dates"]);
   });
 });

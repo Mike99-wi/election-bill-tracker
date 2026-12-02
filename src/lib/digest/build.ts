@@ -19,21 +19,22 @@ function meetingsSection(meetings: DigestMeeting[], appUrl: string) {
   return { text, html };
 }
 
-export type DigestNotice = { state: string; title: string; agency: string | null; commentDeadline: string | null; hearingDate: string | null; link: string | null };
+export type DigestNotice = { state: string; title: string; agency: string | null; commentDeadline: string | null; hearingDate: string | null; link: string | null; isNew: boolean };
 
 function noticesSection(list: DigestNotice[], appUrl: string) {
   if (list.length === 0) return { text: [] as string[], html: [] as string[] };
-  const heading = "Comment deadlines and rule hearings coming up (next 3 weeks)";
+  const heading = "Notices: new this week and deadlines coming up (next 3 weeks)";
   const text = ["", heading];
   const html = [`<h3 style="margin:24px 0 4px">${heading}</h3><ul style="margin:0;padding-left:18px">`];
   for (const n of list) {
     const dates = [n.hearingDate && `Hearing ${meetingDay(n.hearingDate)}`, n.commentDeadline && `Comments due ${meetingDay(n.commentDeadline)}`]
       .filter(Boolean)
-      .join(", ");
+      .join(", ") || "no deadline listed";
     const who = [n.state, n.agency].filter(Boolean).join(", ");
-    text.push(`  ${who}: ${n.title} (${dates})${n.link ? `\n    ${n.link}` : ""}`);
+    text.push(`  ${n.isNew ? "NEW " : ""}${who}: ${n.title} (${dates})${n.link ? `\n    ${n.link}` : ""}`);
     const title = n.link ? `<a href="${esc(n.link)}">${esc(n.title)}</a>` : esc(n.title);
-    html.push(`<li>${esc(who)}: ${title} <strong>(${esc(dates)})</strong></li>`);
+    const badge = n.isNew ? `<strong style="color:#c81f3f">NEW</strong> ` : "";
+    html.push(`<li>${badge}${esc(who)}: ${title} <strong>(${esc(dates)})</strong></li>`);
   }
   html.push(`</ul><p style="margin:4px 0"><a href="${appUrl}/notices">All notices on the site</a></p>`);
   text.push(`  All notices: ${appUrl}/notices`);
