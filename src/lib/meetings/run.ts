@@ -2,11 +2,15 @@ import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { meetingSources, meetings } from "@/db/schema";
 import type { DB } from "@/db/types";
 import type { MeetingExtractor } from "./firecrawl";
+import { loadFilterTerms } from "@/lib/filter/match";
+import { electionTest } from "@/lib/filter/election";
 
 const DAY = 86_400_000;
 /** A source is due again ~6.5 days after its last check, so daily runs give weekly checks. */
 const RECHECK_AFTER_MS = 6.5 * DAY;
 const KEEP_PAST_DAYS = 30;
+/** Placeholder older checks saved when a county board's agenda wasn't visible; it isn't evidence of election items. */
+const LEGACY_PLACEHOLDER = /agenda not shown;? check for election items\.?/i;
 const DEFAULT_BUDGET_MS = Number(process.env.MEETINGS_BUDGET_MS) || 220_000;
 
 export type MeetingsSummary = {
@@ -44,6 +48,18 @@ export async function runMeetingsCheck(deps: {
     )
     .orderBy(sql`${meetingSources.lastCheckedAt} asc nulls first`, asc(meetingSources.id));
 
+  // County boards ("general") meet about everything; keep their meetings only when the title or agenda
+  // items are about elections. Election boards' meetings are all kept.
+  const isElection = electionTest((await loadFilterTerms(db)).include);
+  const generalIds = new Set(
+    (await db.select({ id: meetingSources.id }).from(meetingSources).where(eq(meetingSources.kind, "general"))).map((r) => r.id),
+  );
+  const keep = (sourceId: number, m: { title: string; electionItems: string | null }) =>
+    !generalIds.has(sourceId) || isElection(m.title, m.electionItems?.replace(LEGACY_PLACEHOLDER, ""));
+  const saved = await db.select({ id: meetings.id, sourceId: meetings.sourceId, title: meetings.title, electionItems: meetings.electionItems }).from(meetings);
+  const stale = saved.filter((r) => !keep(r.sourceId, r));
+  if (stale.length) await db.delete(meetings).where(inArray(meetings.id, stale.map((r) => r.id)));
+
   const summary: MeetingsSummary = { checked: 0, found: 0, failed: [], remaining: 0 };
   for (let i = 0; i < due.length; i++) {
     if (now().getTime() - startedAt.getTime() >= budgetMs) {
@@ -54,7 +70,7 @@ export async function runMeetingsCheck(deps: {
     try {
       const today = now();
       const cutoff = new Date(today.getTime() - KEEP_PAST_DAYS * DAY).toISOString().slice(0, 10);
-      const found = (await extract(source, today)).filter((m) => m.date >= cutoff);
+      const found = (await extract(source, today)).filter((m) => m.date >= cutoff && keep(source.id, m));
       for (const m of found) {
         const fields = {
           time: m.time,

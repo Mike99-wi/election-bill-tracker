@@ -56,8 +56,8 @@ function prompt(source: { name: string; kind: SourceKind }, today: string): stri
     base +
     ` This board handles many topics. In electionItems, briefly list any agenda items about elections ` +
     `(canvassing or certifying results, polling places, voting equipment, election staffing or budget, ballots, voter registration). ` +
-    `If the page shows the agenda and it has no election items, leave that meeting out. ` +
-    `If the agenda isn't shown on this page, include the meeting with electionItems "Agenda not shown; check for election items".`
+    `Include a meeting only if its title or its agenda shown on this page is about elections; leave out zoning, land use, budget-only and other meetings. ` +
+    `Never guess at agenda items you can't see.`
   );
 }
 

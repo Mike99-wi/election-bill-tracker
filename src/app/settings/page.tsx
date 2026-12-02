@@ -120,7 +120,7 @@ export default async function SettingsPage() {
             </p>
           )}
           <p className="mt-1 max-w-2xl text-sm text-slate">
-            Each page is read about once a week (a few each day, around 1 PM Central). County boards marked &quot;County board&quot; meet about many things; only meetings with election items, or with agendas the page doesn&apos;t show, are kept.
+            Each page is read about once a week (a few each day, around 1 PM Central). County boards marked &quot;County board&quot; meet about many things; only meetings whose title or agenda is clearly about elections (a canvass, ballots, polling places and so on) are kept.
           </p>
           <ResultForm action={checkMeetingsNowAction} button="Check due pages now" pendingLabel="Checking…" className="mt-3" />
           <table className="mt-4 w-full text-sm">

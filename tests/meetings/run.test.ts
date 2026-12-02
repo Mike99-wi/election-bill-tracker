@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { eq } from "drizzle-orm";
 import { createTestDb } from "../helpers/testDb";
-import { meetingSources, meetings } from "@/db/schema";
+import { meetingSources, meetings, filterTerms } from "@/db/schema";
 import { runMeetingsCheck } from "@/lib/meetings/run";
 import type { MeetingExtractor, ExtractedMeeting } from "@/lib/meetings/firecrawl";
 import type { DB } from "@/db/types";
@@ -95,4 +95,33 @@ describe("runMeetingsCheck", () => {
     const r = await runMeetingsCheck({ db, extract: async () => [], now: () => NOW, force: true });
     expect(r.checked).toBe(2);
   });
+
+  it("keeps county board meetings only when the title or agenda items are about elections, and clears old ones that aren't", async () => {
+    const db = await createTestDb();
+    await db.insert(filterTerms).values({ term: "ballot", type: "include" });
+    const [clark, boe] = await db.insert(meetingSources).values([
+      { state: "Nevada", name: "Clark County Commission", url: "https://clark.gov", kind: "general" },
+      { state: "Ohio", name: "Franklin BOE", url: "https://f.gov", kind: "election" },
+    ]).returning();
+    await db.insert(meetings).values([
+      { sourceId: clark.id, title: "Zoning Commission Meeting", date: "2026-12-02", electionItems: "Agenda not shown; check for election items" },
+      { sourceId: boe.id, title: "Regular Board Meeting", date: "2026-12-03" },
+    ]);
+    await runMeetingsCheck({
+      db, now: () => NOW, sourceIds: [clark.id],
+      extract: async () => [
+        m("Board of County Commissioners Zoning Meeting", "2026-12-16"),
+        m("Board of County Commissioners Meeting", "2026-12-08", { electionItems: "Canvass of the vote for the special election" }),
+        m("Special Meeting", "2026-12-09", { electionItems: "Approve ballot printing contract" }),
+        m("Board of County Commissioners Meeting", "2026-12-15"),
+      ],
+    });
+    const rows = await db.select().from(meetings).orderBy(meetings.date);
+    expect(rows.map((r) => [r.title, r.date])).toEqual([
+      ["Regular Board Meeting", "2026-12-03"],
+      ["Board of County Commissioners Meeting", "2026-12-08"],
+      ["Special Meeting", "2026-12-09"],
+    ]);
+  });
 });
+
