@@ -43,6 +43,13 @@
       "when": 1796155307891,
       "tag": "0005_notice_far_dates",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796219812676,
+      "tag": "0006_notice_hidden",
+      "breakpoints": true
     }
   ]
 }

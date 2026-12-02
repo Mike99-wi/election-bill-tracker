@@ -157,6 +157,7 @@ export const notices = pgTable(
     commentDeadline: date("comment_deadline"),
     hearingDate: date("hearing_date"),
     url: text("url"),
+    hidden: boolean("hidden").notNull().default(false),
     firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

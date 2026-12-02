@@ -67,3 +67,22 @@ describe("buildDigest meetings section", () => {
     expect(buildDigest({ bills: [], lastIngestAt: null, appUrl: APP, meetings: [] }).text).not.toContain("Upcoming meetings");
   });
 });
+
+describe("buildDigest notices section", () => {
+  const notices = [
+    { state: "North Carolina", title: "Full-Time Offices Rule", agency: "State Board of Elections", commentDeadline: "2027-01-04", hearingDate: "2026-12-07", link: "https://ncsbe.gov/r" },
+  ];
+  it("lists coming comment deadlines and hearings, even with no new bills", () => {
+    const d = buildDigest({ bills: [], lastIngestAt: null, appUrl: APP, notices });
+    expect(d.text).toContain("Comment deadlines and rule hearings coming up");
+    expect(d.text).toContain("Full-Time Offices Rule");
+    expect(d.text).toMatch(/Hearing Mon, Dec 7/);
+    expect(d.text).toMatch(/Comments due Mon, Jan 4/);
+    expect(d.html).toContain(`${APP}/notices`);
+    expect(d.html).toContain('href="https://ncsbe.gov/r"');
+  });
+  it("leaves the section out when nothing is coming up", () => {
+    expect(buildDigest({ bills: [], lastIngestAt: null, appUrl: APP, notices: [] }).text).not.toContain("Comment deadlines");
+  });
+});
+

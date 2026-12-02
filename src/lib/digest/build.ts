@@ -19,6 +19,27 @@ function meetingsSection(meetings: DigestMeeting[], appUrl: string) {
   return { text, html };
 }
 
+export type DigestNotice = { state: string; title: string; agency: string | null; commentDeadline: string | null; hearingDate: string | null; link: string | null };
+
+function noticesSection(list: DigestNotice[], appUrl: string) {
+  if (list.length === 0) return { text: [] as string[], html: [] as string[] };
+  const heading = "Comment deadlines and rule hearings coming up (next 3 weeks)";
+  const text = ["", heading];
+  const html = [`<h3 style="margin:24px 0 4px">${heading}</h3><ul style="margin:0;padding-left:18px">`];
+  for (const n of list) {
+    const dates = [n.hearingDate && `Hearing ${meetingDay(n.hearingDate)}`, n.commentDeadline && `Comments due ${meetingDay(n.commentDeadline)}`]
+      .filter(Boolean)
+      .join(", ");
+    const who = [n.state, n.agency].filter(Boolean).join(", ");
+    text.push(`  ${who}: ${n.title} (${dates})${n.link ? `\n    ${n.link}` : ""}`);
+    const title = n.link ? `<a href="${esc(n.link)}">${esc(n.title)}</a>` : esc(n.title);
+    html.push(`<li>${esc(who)}: ${title} <strong>(${esc(dates)})</strong></li>`);
+  }
+  html.push(`</ul><p style="margin:4px 0"><a href="${appUrl}/notices">All notices on the site</a></p>`);
+  text.push(`  All notices: ${appUrl}/notices`);
+  return { text, html };
+}
+
 const PER_STATE_CAP = 25;
 
 const esc = (s: string) =>
@@ -36,7 +57,7 @@ export function formatCentral(d: Date): string {
   }).format(d).replace(/ /g, " ");
 }
 
-export function buildDigest(input: { bills: DigestBill[]; lastIngestAt: Date | null; appUrl: string; meetings?: DigestMeeting[] }) {
+export function buildDigest(input: { bills: DigestBill[]; lastIngestAt: Date | null; appUrl: string; meetings?: DigestMeeting[]; notices?: DigestNotice[] }) {
   const { bills, lastIngestAt } = input;
   const appUrl = input.appUrl.replace(/\/$/, "");
   const subject = bills.length
@@ -46,7 +67,9 @@ export function buildDigest(input: { bills: DigestBill[]; lastIngestAt: Date | n
     ? `Last successful bill check: ${formatCentral(lastIngestAt)}.`
     : "No successful bill check has run yet.";
 
-  const mtg = meetingsSection(input.meetings ?? [], appUrl);
+  const m = meetingsSection(input.meetings ?? [], appUrl);
+  const nt = noticesSection(input.notices ?? [], appUrl);
+  const mtg = { text: [...nt.text, ...m.text], html: [...nt.html, ...m.html] };
   if (bills.length === 0) {
     const line = "No new election bills were found this week.";
     return {

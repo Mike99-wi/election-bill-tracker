@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db/client";
 import { setHearingDate, setHidden } from "@/lib/bills/update";
+import { setNoticeHidden } from "@/lib/notices/update";
 
 export type SaveState = { ok: boolean; message: string } | null;
 
@@ -33,4 +34,14 @@ export async function toggleHidden(_prev: SaveState, formData: FormData): Promis
   }
   refresh(billId);
   return { ok: true, message: hide ? "Hidden from the bill list." : "Back on the bill list." };
+}
+
+export async function toggleNoticeHidden(formData: FormData) {
+  const id = Number(formData.get("noticeId"));
+  try {
+    await setNoticeHidden(getDb(), id, formData.get("hide") === "true");
+  } catch {
+    // Already removed by a newer check; the refresh below shows the current list.
+  }
+  revalidatePath("/notices");
 }
