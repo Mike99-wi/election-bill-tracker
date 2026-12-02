@@ -48,7 +48,7 @@ function prompt(source: { state: string; name: string }, today: string): string 
     `List notices on this page that invite public comment or announce a rule change about how elections are run in ${source.state}: ` +
     `proposed, emergency or adopted administrative rules, scope statements, rule hearings, draft guidance documents or procedures manuals, ` +
     `and requests for attorney general opinions, from the state's election agency (Secretary of State, elections board or commission, Lieutenant Governor's elections division) or about elections. ` +
-    `Leave out everything from other agencies unless it is about elections. Leave out campaign finance, lobbying and ethics matters. ` +
+    `Many pages list notices from every state department (fishing, health, licensing and so on); leave all of those out. Include a notice only if its title or description is clearly about elections or voting. Leave out campaign finance, lobbying and ethics matters. ` +
     `Only include notices published in the last 90 days or whose comment period or hearing is still ahead. ` +
     `For each give: title, agency, noticeType (for example Proposed rule, Emergency rule, Adopted rule, Scope statement, Hearing, Guidance document, AG opinion request, Procedures manual draft), ` +
     `a one-sentence summary, publishedDate, commentDeadline and hearingDate as YYYY-MM-DD, and a link to the notice itself (url). ` +

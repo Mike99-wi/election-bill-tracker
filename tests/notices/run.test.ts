@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { eq } from "drizzle-orm";
 import { createTestDb } from "../helpers/testDb";
-import { noticeSources, notices } from "@/db/schema";
+import { noticeSources, notices, filterTerms } from "@/db/schema";
 import { runNoticesCheck } from "@/lib/notices/run";
 import type { ExtractedNotice } from "@/lib/notices/firecrawl";
 
@@ -54,6 +54,26 @@ describe("runNoticesCheck", () => {
     });
     expect((await db.select().from(notices)).map((x) => x.title)).toEqual(["Buffer zones at voting sites"]);
     expect(r.found).toBe(1);
+  });
+
+  it("keeps only notices clearly about elections, and clears out ones saved earlier that are not", async () => {
+    const db = await createTestDb();
+    await db.insert(filterTerms).values([{ term: "ballot", type: "include" }, { term: "election", type: "include" }]);
+    const [ak] = await db.insert(noticeSources).values({ state: "Alaska", name: "Online Public Notices", url: "https://a.gov" }).returning();
+    await db.insert(notices).values({ sourceId: ak.id, title: "Proposed changes to commercial salmon fishing regulations", agency: "Board of Fisheries" });
+    await runNoticesCheck({
+      db, now: () => NOW,
+      extract: async () => [
+        n("Sport fishing bag limits", { agency: "Department of Fish and Game" }),
+        n("Proposed regulation 6 AAC 25", { agency: "Division of Elections" }),
+        n("Absentee ballot envelope design", { agency: "Lieutenant Governor" }),
+        n("EL 6 uniform instructions", { summary: "Changes precinct procedures for absentee voters" }),
+        n("Business license fees", { agency: "Secretary of State" }),
+      ],
+    });
+    expect((await db.select().from(notices).orderBy(notices.id)).map((x) => x.title)).toEqual([
+      "Proposed regulation 6 AAC 25", "Absentee ballot envelope design", "EL 6 uniform instructions",
+    ]);
   });
 
   it("records a failure and keeps going", async () => {
