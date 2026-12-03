@@ -15,6 +15,7 @@ The bill data comes from the [Open States API](https://docs.openstates.org/api-v
 
 - **Meetings (daily, about 1 PM Central):** `/api/cron/meetings` reads each board's meeting page through Firecrawl about once a week, a few pages per day, and lists upcoming meetings on the Meetings page and in the Monday email. The 27 starting pages are in `src/lib/meetings/sources.ts`; admins add, pause or remove pages in Settings. County boards marked "County board" only keep meetings whose title or agenda items use an election word (same check as notices, in `src/lib/filter/election.ts`).
 - **Notices (daily, about 2 PM Central):** `/api/cron/notices` reads each state notice page (registers, rulemaking pages, AG opinion requests) through Firecrawl about once a week and lists election rule notices with comment deadlines and hearing dates on the Notices page. Campaign finance, lobbying and ethics notices are left out. The 10 starting pages are in `src/lib/notices/sources.ts`; admins manage them in Settings. A `{year}` in an address is filled in with the current year.
+- **Calendar:** `/calendar` lists statutory deadlines for 2027–2028 in the 10 states (ballot access, poll worker nominations and appointment, logic and accuracy testing, observers, ballot processing and adjudication, canvass), each computed from its statute in `src/lib/calendar/deadlines.ts`, plus a section of irregularities and gaps. To add a year, add its election days to `ELECTIONS`; the rules generate the rest.
 
 ## Environment variables
 
