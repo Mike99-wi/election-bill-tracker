@@ -269,7 +269,6 @@ const FIXED: CalendarEvent[] = [
 
 export const IRREGULARITIES: Irregularity[] = [
   { state: "Wisconsin", category: "observers", note: "No observer nomination or deadline: any member of the public may observe at polling places and clerks' offices.", cite: "Wis. Stat. § 7.41", url: WI("7.41") },
-  { state: "Wisconsin", category: "pollworker-party", note: "Inspector nominations run on a two-year cycle (lists due Nov. 30 of odd years), not per election.", cite: "Wis. Stat. § 7.30(4)", url: WI("7.30") },
   { state: "Wisconsin", category: "adjudication", note: "No early processing: absentee ballots are canvassed only on election day.", cite: "Wis. Stat. § 7.52", url: WI("7.52") },
   { state: "Michigan", category: "observers", note: "Parties have no advance filing deadline for challengers; only non-party organizations must file 20 to 30 days before.", cite: "MCL 168.730–.731", url: MI("731") },
   { state: "Michigan", category: "pollworker-party", note: "Party inspector lists are annual (May 15), not tied to a specific election.", cite: "MCL 168.673a", url: MI("673a") },
