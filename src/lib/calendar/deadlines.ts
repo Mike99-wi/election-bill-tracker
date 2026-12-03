@@ -271,7 +271,6 @@ export const IRREGULARITIES: Irregularity[] = [
   { state: "Wisconsin", category: "observers", note: "No observer nomination or deadline: any member of the public may observe at polling places and clerks' offices.", cite: "Wis. Stat. § 7.41", url: WI("7.41") },
   { state: "Wisconsin", category: "adjudication", note: "No early processing: absentee ballots are canvassed only on election day.", cite: "Wis. Stat. § 7.52", url: WI("7.52") },
   { state: "Michigan", category: "observers", note: "Parties have no advance filing deadline for challengers; only non-party organizations must file 20 to 30 days before.", cite: "MCL 168.730–.731", url: MI("731") },
-  { state: "Michigan", category: "pollworker-party", note: "Party inspector lists are annual (May 15), not tied to a specific election.", cite: "MCL 168.673a", url: MI("673a") },
   { state: "Pennsylvania", category: "pollworker-appoint", note: "Judges and inspectors of election are elected at municipal elections, not appointed; county boards fill vacancies.", cite: "Pa. Const. art. VII, § 11; Election Code § 402", url: PA },
   { state: "Pennsylvania", category: "observers", note: "No statutory deadline to name watchers; county boards issue certificates on their own timelines.", cite: "25 P.S. § 2687", url: PA },
   { state: "Pennsylvania", category: "adjudication", note: "No statutory mail ballot cure process, and pre-canvassing cannot start before 7 a.m. on election day.", cite: "25 P.S. § 3146.8", url: PA },
