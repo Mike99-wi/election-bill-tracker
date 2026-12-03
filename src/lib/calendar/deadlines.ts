@@ -291,9 +291,6 @@ export const IRREGULARITIES: Irregularity[] = [
   { state: "Iowa", category: "la", note: "No statutory day count for testing; equipment is tested before each election under administrative rules.", cite: "Iowa Code § 52.35; IAC 721—22.41", url: IA("52.35") },
   { state: "Alaska", category: "observers", note: "No advance filing deadline: watchers bring written proof of appointment to the polls.", cite: "AS 15.10.170", url: AK("15.10.170") },
   { state: "Alaska", category: "la", note: "Testing is set by regulation, not statute (state review board and regional boards each test).", cite: "6 AAC 25.045", url: "https://www.akleg.gov/basis/aac.asp?media=print&secStart=6.25.045&secEnd=6.25.045" },
-  { state: "Alaska", category: "election", note: "No statewide elections in 2027; only local elections.", cite: "AS 15.25.020", url: AK("15.25.020") },
-  { state: "Arizona", category: "election", note: "No statewide elections in 2027; only local and special elections.", cite: "A.R.S. § 16-201", url: AZ("201") },
-  { state: "Nevada", category: "election", note: "No statewide elections in 2027; only local and special elections.", cite: "NRS 293.12755", url: NV },
 ];
 
 export function calendarEvents(): CalendarEvent[] {
