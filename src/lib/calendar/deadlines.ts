@@ -188,6 +188,8 @@ function perElection(e: Election): CalendarEvent[] {
     }
     case "Arizona": {
       if (e.date === GENERAL_2028 || isPrimary(e)) {
+        out.push(ev(addDays(d, -90), "pollworker-party", "Party designations of election judges due", "If a party's county chair designates qualified voters as judges not less than 90 days before the election, the board of supervisors must appoint them.", "A.R.S. § 16-531(A)", AZ("531")));
+        out.push(ev(addDays(d, -20), "pollworker-appoint", "Election boards appointed (latest date)", "Board of supervisors appoints each voting location's inspector, marshal, two judges and clerks not less than 20 days before a primary or general election, split between the two largest parties.", "A.R.S. § 16-531(A)", AZ("531")));
         out.push(ev(addDays(d, -30), "pollworker-party", "Small-precinct notice to party chairs", "Board of supervisors notifies the two largest parties' county chairs of precincts under 300 electors no later than 30 days before the election.", "A.R.S. § 16-531(B)", AZ("531")));
         out.push(ev(addDays(d, 5), "adjudication", "Early ballot signature cure deadline", "Voters may confirm or correct an inconsistent signature until 5 p.m. on the 5th calendar day after an election that includes a federal office.", "A.R.S. § 16-550(A)", AZ("550")));
       }

@@ -42,6 +42,9 @@ describe("statutory calendar", () => {
     expect(find("Wisconsin", "State certification", "Aug 8, 2028")[0].date).toBe("2028-08-23");
     expect(find("Iowa", "Nomination papers")[0].endDate).toBe("2028-03-17");
     expect(find("Ohio", "Observer appointments due", "Nov 7, 2028")[0].date).toBe("2028-10-27");
+    expect(find("Arizona", "Party designations of election judges", "Nov 7, 2028")[0].date).toBe("2028-08-09");
+    expect(find("Arizona", "Party designations of election judges", "Aug 1, 2028")[0].date).toBe("2028-05-03");
+    expect(find("Arizona", "Election boards appointed", "Nov 7, 2028")[0].date).toBe("2028-10-18");
   });
 
   it("gives every event a known category and a statute citation, sorted by date", () => {
