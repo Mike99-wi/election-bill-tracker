@@ -54,6 +54,6 @@ describe("statutory calendar", () => {
       if (e.category !== "election") expect(e.cite && e.url).toBeTruthy();
     }
     expect(events.map((e) => e.date)).toEqual([...events.map((e) => e.date)].sort());
-    expect(IRREGULARITIES.some((i) => i.state === "Wisconsin" && i.category === "observers")).toBe(true);
+    expect(IRREGULARITIES.some((i) => i.state === "Pennsylvania" && i.category === "observers")).toBe(true);
   });
 });
