@@ -60,6 +60,11 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
                       <span className="text-sm text-slate">{m.time ?? "Time not listed"}</span>
                       <div>
                         <p className="font-serif text-[15px] leading-snug">
+                          {m.entryType !== "meeting" && (
+                            <span className="mr-2 rounded border border-rule px-1.5 py-0.5 font-sans text-xs font-medium text-slate">
+                              {m.entryType === "deadline" ? "Deadline" : "Training"}
+                            </span>
+                          )}
                           {m.source.name}: {m.title}
                         </p>
                         {m.location && <p className="text-sm text-slate">{m.location}</p>}
@@ -68,7 +73,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
                       </div>
                       <div className="flex gap-3 text-sm font-medium sm:justify-end">
                         {m.agendaUrl && <a href={m.agendaUrl} target="_blank" rel="noreferrer" className="text-st-new hover:underline">Agenda</a>}
-                        <a href={m.detailUrl ?? m.source.url} target="_blank" rel="noreferrer" className="text-st-new hover:underline">Meeting page</a>
+                        <a href={m.detailUrl ?? m.source.url} target="_blank" rel="noreferrer" className="text-st-new hover:underline">{m.entryType === "meeting" ? "Meeting page" : "Details"}</a>
                       </div>
                     </li>
                   ))}

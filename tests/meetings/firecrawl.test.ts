@@ -64,17 +64,18 @@ describe("firecrawl meeting extraction", () => {
   });
 });
 
-describe("isMeeting flag", () => {
-  it("drops entries Firecrawl marks as not a meeting", async () => {
+describe("entry type", () => {
+  it("keeps meetings, trainings and deadlines and drops entries Firecrawl marks other", async () => {
     const { createExtractor } = await import("@/lib/meetings/firecrawl");
     const fetch = async () =>
       new Response(JSON.stringify({ success: true, data: { json: { meetings: [
-        { title: "Regular Meeting", date: "2026-12-08", isMeeting: true },
-        { title: "Holiday hours", date: "2026-12-09", isMeeting: false },
-        { title: "Special Meeting", date: "2026-12-10" },
+        { title: "Regular Meeting", date: "2026-12-08", entryType: "meeting" },
+        { title: "Holiday hours", date: "2026-12-09", entryType: "other" },
+        { title: "Poll worker class", date: "2026-12-10", entryType: "training" },
+        { title: "Special Meeting", date: "2026-12-11" },
       ] } } }));
     const extract = createExtractor({ apiKey: "k", fetch: fetch as typeof globalThis.fetch });
     const out = await extract({ name: "Bucks County Board of Elections", url: "https://example.gov", kind: "election" }, new Date("2026-12-01T00:00:00Z"));
-    expect(out.map((o) => o.title)).toEqual(["Regular Meeting", "Special Meeting"]);
+    expect(out.map((o) => [o.title, o.entryType])).toEqual([["Regular Meeting", "meeting"], ["Poll worker class", "training"], ["Special Meeting", undefined]]);
   });
 });

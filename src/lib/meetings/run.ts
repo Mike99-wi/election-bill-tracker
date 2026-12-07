@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { meetingSources, meetings } from "@/db/schema";
 import type { DB } from "@/db/types";
-import type { MeetingExtractor } from "./firecrawl";
+import type { MeetingExtractor, EntryType } from "./firecrawl";
 import { loadFilterTerms } from "@/lib/filter/match";
 import { electionTest } from "@/lib/filter/election";
 
@@ -11,14 +11,20 @@ const RECHECK_AFTER_MS = 6.5 * DAY;
 const KEEP_PAST_DAYS = 30;
 /** Placeholder older checks saved when a county board's agenda wasn't visible; it isn't evidence of election items. */
 const LEGACY_PLACEHOLDER = /agenda not shown;? check for election items\.?/i;
-/** Calendar entries that aren't meetings: deadlines, notes, closures, election days and the like. */
-const NOT_A_MEETING =
-  /\b(deadline|last day|notes?|reminder|office (?:closed|hours)|closed|closure|holiday|observed|training|registration|application|drop[- ]?box|early voting|mail[- ]in ballot|absentee ballot|polls? (?:open|close)|election day)\b|^\s*(?:(?:general|primary|municipal|special|presidential)\s+)+(?:election|primary)\s*$/i;
-/** Words that mark a real meeting even when one of the words above appears (e.g. "Pre-canvass of mail-in ballots"). */
+/** Calendar entries to leave out: notes, reminders, closures, holidays and election days themselves. */
+const NOT_KEPT =
+  /\b(notes?|reminder|office (?:closed|hours)|closed|closure|holiday|observed|polls? (?:open|close)|election day)\b|^\s*(?:(?:general|primary|municipal|special|presidential)\s+)+(?:election|primary)\s*$/i;
 const MEETING_WORDS = /\b(meeting|hearing|canvass|recount|session|board|commission|certif\w*|computation|adjudication)\b/i;
+const TRAINING_WORDS = /\b(training|class|workshop|webinar)\b/i;
+const DEADLINE_WORDS = /\b(deadline|last day|due|must be (?:received|postmarked|filed))\b/i;
 
-export function looksLikeMeeting(title: string): boolean {
-  return !NOT_A_MEETING.test(title) || MEETING_WORDS.test(title);
+/** What a calendar entry is, from Firecrawl's answer or its title; null for entries the site doesn't keep. */
+export function entryTypeOf(title: string, given?: EntryType): EntryType | null {
+  if (given) return given;
+  if (MEETING_WORDS.test(title)) return "meeting";
+  if (TRAINING_WORDS.test(title)) return "training";
+  if (DEADLINE_WORDS.test(title)) return "deadline";
+  return NOT_KEPT.test(title) ? null : "meeting";
 }
 
 const DEFAULT_BUDGET_MS = Number(process.env.MEETINGS_BUDGET_MS) || 220_000;
@@ -64,8 +70,8 @@ export async function runMeetingsCheck(deps: {
   const generalIds = new Set(
     (await db.select({ id: meetingSources.id }).from(meetingSources).where(eq(meetingSources.kind, "general"))).map((r) => r.id),
   );
-  const keep = (sourceId: number, m: { title: string; electionItems: string | null }) =>
-    looksLikeMeeting(m.title) && (!generalIds.has(sourceId) || isElection(m.title, m.electionItems?.replace(LEGACY_PLACEHOLDER, "")));
+  const keep = (sourceId: number, m: { title: string; electionItems: string | null; entryType?: EntryType }) =>
+    entryTypeOf(m.title, m.entryType) !== null && (!generalIds.has(sourceId) || isElection(m.title, m.electionItems?.replace(LEGACY_PLACEHOLDER, "")));
   const saved = await db.select({ id: meetings.id, sourceId: meetings.sourceId, title: meetings.title, electionItems: meetings.electionItems }).from(meetings);
   const stale = saved.filter((r) => !keep(r.sourceId, r));
   if (stale.length) await db.delete(meetings).where(inArray(meetings.id, stale.map((r) => r.id)));
@@ -88,6 +94,7 @@ export async function runMeetingsCheck(deps: {
           agendaUrl: m.agendaUrl,
           detailUrl: m.detailUrl,
           electionItems: m.electionItems,
+          entryType: entryTypeOf(m.title, m.entryType) ?? "meeting",
           updatedAt: now(),
         };
         await db

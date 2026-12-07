@@ -150,6 +150,8 @@ export const meetings = pgTable(
     detailUrl: text("detail_url"),
     /** For general county boards: the election items on the agenda, or a note to check it. */
     electionItems: text("election_items"),
+    /** meeting, training or deadline (calendars mix all three). */
+    entryType: text("entry_type").notNull().default("meeting"),
     firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

@@ -63,6 +63,11 @@ describe("buildDigest meetings section", () => {
     expect(d.text).toContain("No new election bills were found this week.");
     expect(d.text).toContain("Upcoming meetings");
   });
+  it("labels trainings and deadlines", () => {
+    const d = buildDigest({ bills: [], lastIngestAt: null, appUrl: APP, meetings: [{ ...meetings[0], title: "Mail ballot deadline", entryType: "deadline" }] });
+    expect(d.text).toMatch(/Deadline: .*Mail ballot deadline/);
+  });
+
   it("omits the section when there are no meetings", () => {
     expect(buildDigest({ bills: [], lastIngestAt: null, appUrl: APP, meetings: [] }).text).not.toContain("Upcoming meetings");
   });

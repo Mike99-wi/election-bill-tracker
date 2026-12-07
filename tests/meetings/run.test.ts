@@ -126,8 +126,8 @@ describe("runMeetingsCheck", () => {
 });
 
 
-describe("calendar entries that aren't meetings", () => {
-  it("drops deadlines, notes and election days but keeps real meetings, including canvasses", async () => {
+describe("calendar entry types", () => {
+  it("keeps meetings, trainings and deadlines, labelled, and drops notes, closures and election days", async () => {
     const db = await createTestDb();
     const [s] = await addSources(db, 1);
     const extract: MeetingExtractor = async () => [
@@ -138,20 +138,30 @@ describe("calendar entries that aren't meetings", () => {
       m("Note: Voter Services Office Closed", "2026-12-14"),
       m("Municipal Election", "2026-12-15"),
       m("Poll Worker Training", "2026-12-16"),
+      m("Holiday", "2026-12-17", { entryType: undefined }),
+      m("Logic and accuracy demonstration", "2026-12-18", { entryType: "meeting" }),
     ];
     await runMeetingsCheck({ db, extract, now: () => NOW });
     const rows = await db.select().from(meetings).where(eq(meetings.sourceId, s.id)).orderBy(meetings.date);
-    expect(rows.map((r) => r.title)).toEqual(["Board of Elections Meeting", "Pre-canvass of mail-in ballots"]);
+    expect(rows.map((r) => [r.title, r.entryType])).toEqual([
+      ["Board of Elections Meeting", "meeting"],
+      ["Pre-canvass of mail-in ballots", "meeting"],
+      ["Last Day to Register to Vote", "deadline"],
+      ["Mail-in Ballot Application Deadline", "deadline"],
+      ["Poll Worker Training", "training"],
+      ["Logic and accuracy demonstration", "meeting"],
+    ]);
   });
 
-  it("clears ones saved before this check existed", async () => {
+  it("clears notes saved before this check existed", async () => {
     const db = await createTestDb();
     const [s] = await addSources(db, 1, () => NOW);
     await db.insert(meetings).values([
-      { sourceId: s.id, title: "Voter Registration Deadline", date: "2026-12-10" },
-      { sourceId: s.id, title: "Special Meeting", date: "2026-12-11" },
+      { sourceId: s.id, title: "Reminder: office closed", date: "2026-12-10" },
+      { sourceId: s.id, title: "Voter Registration Deadline", date: "2026-12-11" },
+      { sourceId: s.id, title: "Special Meeting", date: "2026-12-12" },
     ]);
     await runMeetingsCheck({ db, extract: async () => [], now: () => NOW });
-    expect((await db.select().from(meetings)).map((r) => r.title)).toEqual(["Special Meeting"]);
+    expect((await db.select().from(meetings).orderBy(meetings.date)).map((r) => r.title)).toEqual(["Voter Registration Deadline", "Special Meeting"]);
   });
 });

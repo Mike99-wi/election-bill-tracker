@@ -61,6 +61,7 @@ async function composeDigest(db: DB, now: Date, appUrl: string, rows: DigestBill
     date: m.date,
     time: m.time,
     link: m.detailUrl ?? m.agendaUrl ?? m.source.url,
+    entryType: m.entryType,
   }));
   const newSince = new Date(now.getTime() - 7 * DAY);
   const noticeRows = await listDigestNotices(db, { today, until: central(new Date(now.getTime() + 21 * DAY)), newSince });

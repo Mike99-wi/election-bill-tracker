@@ -1,18 +1,21 @@
 export type DigestBill = { id: string; jurisdiction: string; identifier: string; title: string; introducedDate: string };
-export type DigestMeeting = { state: string; sourceName: string; title: string; date: string; time: string | null; link: string | null };
+export type DigestMeeting = { state: string; sourceName: string; title: string; date: string; time: string | null; link: string | null; entryType?: string };
+
+/** "Deadline: " / "Training: " before entries that aren't meetings. */
+const typePrefix = (t?: string) => (t === "deadline" ? "Deadline: " : t === "training" ? "Training: " : "");
 
 const meetingDay = (d: string) =>
   new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
 function meetingsSection(meetings: DigestMeeting[], appUrl: string) {
   if (meetings.length === 0) return { text: [] as string[], html: [] as string[] };
-  const text = ["", "Upcoming meetings (next 14 days)"];
-  const html = [`<h3 style="margin:24px 0 4px">Upcoming meetings (next 14 days)</h3><ul style="margin:0;padding-left:18px">`];
+  const text = ["", "Upcoming meetings, trainings and deadlines (next 14 days)"];
+  const html = [`<h3 style="margin:24px 0 4px">Upcoming meetings, trainings and deadlines (next 14 days)</h3><ul style="margin:0;padding-left:18px">`];
   for (const m of meetings) {
     const head = [meetingDay(m.date), m.time, m.state].filter(Boolean).join(" · ");
-    text.push(`  ${head} · ${m.sourceName}: ${m.title}${m.link ? `\n    ${m.link}` : ""}`);
+    text.push(`  ${head} · ${typePrefix(m.entryType)}${m.sourceName}: ${m.title}${m.link ? `\n    ${m.link}` : ""}`);
     const title = m.link ? `<a href="${esc(m.link)}">${esc(m.title)}</a>` : esc(m.title);
-    html.push(`<li>${esc(head)} · ${esc(m.sourceName)}: ${title}</li>`);
+    html.push(`<li>${esc(head)} · ${typePrefix(m.entryType)}${esc(m.sourceName)}: ${title}</li>`);
   }
   html.push(`</ul><p style="margin:4px 0"><a href="${appUrl}/meetings">All meetings on the site</a></p>`);
   text.push(`  All meetings: ${appUrl}/meetings`);
