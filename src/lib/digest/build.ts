@@ -17,8 +17,8 @@ function meetingsSection(meetings: DigestMeeting[], appUrl: string) {
     const title = m.link ? `<a href="${esc(m.link)}">${esc(m.title)}</a>` : esc(m.title);
     html.push(`<li>${esc(head)} · ${typePrefix(m.entryType)}${esc(m.sourceName)}: ${title}</li>`);
   }
-  html.push(`</ul><p style="margin:4px 0"><a href="${appUrl}/meetings">All meetings on the site</a></p>`);
-  text.push(`  All meetings: ${appUrl}/meetings`);
+  html.push(`</ul><p style="margin:4px 0"><a href="${appUrl}/meetings">Public Meeting Calendar on the site</a></p>`);
+  text.push(`  Public Meeting Calendar: ${appUrl}/meetings`);
   return { text, html };
 }
 

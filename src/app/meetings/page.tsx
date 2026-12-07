@@ -23,9 +23,9 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
     <>
       <Header />
       <main className="mx-auto max-w-6xl px-6 py-8">
-        <h1 className="font-serif text-3xl font-semibold tracking-tight">Meetings</h1>
+        <h1 className="font-serif text-3xl font-semibold tracking-tight">Public Meeting Calendar</h1>
         <p className="mt-2 max-w-2xl text-sm text-slate">
-          Election board meetings from the state and county pages listed in Settings, checked about once a week. Always confirm the time on the board&apos;s own page before you go.
+          Election board meetings, poll worker trainings and election deadlines from the state and county pages listed in Settings, checked about once a week. Always confirm the time on the board&apos;s own page before you go.
         </p>
 
         <form className="mt-6 flex flex-wrap items-end gap-3 text-sm">
@@ -44,7 +44,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
 
         {rows.length === 0 ? (
           <div className="mt-6 border-t border-rule py-12 text-slate">
-            {past ? "No meetings in the past 30 days." : "No upcoming meetings found yet. Pages are checked daily, a few at a time, so the list fills in over the first week."}
+            {past ? "Nothing in the past 30 days." : "Nothing upcoming found yet. Pages are checked daily, a few at a time, so the list fills in over the first week."}
           </div>
         ) : (
           <div className="mt-6 space-y-8">

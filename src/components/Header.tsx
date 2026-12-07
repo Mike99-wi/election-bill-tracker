@@ -7,9 +7,9 @@ export function Header() {
         <Link href="/" className="font-serif text-xl font-semibold tracking-tight text-white">
           State Election Monitor
         </Link>
-        <nav className="flex gap-5 text-white/80">
+        <nav className="flex flex-wrap gap-x-5 gap-y-1 text-white/80">
           <Link href="/" className="hover:text-white">Bills</Link>
-          <Link href="/meetings" className="hover:text-white">Meetings</Link>
+          <Link href="/meetings" className="hover:text-white">Public Meeting Calendar</Link>
           <Link href="/notices" className="hover:text-white">Notices</Link>
           <Link href="/calendar" className="hover:text-white">Calendar</Link>
           <Link href="/settings" className="hover:text-white">Settings</Link>
