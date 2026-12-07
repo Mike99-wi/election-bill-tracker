@@ -12,7 +12,8 @@ import { rescanBills } from "@/lib/ingest/rescan";
 import { runIngest } from "@/lib/ingest/run";
 import { createClient } from "@/lib/openstates/client";
 import { JURISDICTIONS } from "@/lib/openstates/jurisdictions";
-import { addSource, setSourceActive, removeSource, addNoticeSource, setNoticeSourceActive, removeNoticeSource } from "@/lib/settings/sources";
+import { addSource, setSourceActive, removeSource, addNoticeSource, setNoticeSourceActive, removeNoticeSource, addBillPage, setBillPageActive, removeBillPage } from "@/lib/settings/sources";
+import { runBackups } from "@/lib/backup/run";
 import { createNoticeExtractor } from "@/lib/notices/firecrawl";
 import { runNoticesCheck } from "@/lib/notices/run";
 import { sendTestDigest } from "@/lib/digest/run";
@@ -201,4 +202,48 @@ export async function sendTestEmailAction(_: ActionState, fd: FormData): Promise
   } catch (e) {
     return fail(e);
   }
+}
+
+// ---- Bill backups ----
+
+export async function runBackupsNowAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const pageId = Number(fd.get("pageId"));
+  const s = await runBackups({ db: getDb(), force: true, ...(pageId ? { pageIds: [pageId], skipLegiscan: true } : {}) });
+  revalidatePath("/");
+  const parts: string[] = [];
+  if (s.legiscan === "no-key") parts.push("LegiScan is off (no LEGISCAN_API_KEY).");
+  else if (s.legiscan) {
+    parts.push(`LegiScan: checked ${s.legiscan.checked.length} state${s.legiscan.checked.length === 1 ? "" : "s"}, ${s.legiscan.newBills} bill${s.legiscan.newBills === 1 ? "" : "s"} Open States didn't have.`);
+    if (s.legiscan.failed.length) parts.push(`Failed: ${s.legiscan.failed.map((f) => f.jurisdiction).join(", ")}.`);
+    if (s.legiscan.skipped.length) parts.push(`${s.legiscan.skipped.length} states left for the next run.`);
+  }
+  if (s.website === "no-key") parts.push("Website backup is off (no FIRECRAWL_API_KEY).");
+  else if (s.website) {
+    parts.push(`Legislature pages: checked ${s.website.checked}, found ${s.website.found} new bill${s.website.found === 1 ? "" : "s"}.`);
+    if (s.website.failed.length) parts.push(`Failed: ${s.website.failed.map((f) => f.name).join(", ")}.`);
+  }
+  return done(parts.join(" "));
+}
+
+export async function addBillPageAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAdmin();
+  try {
+    await addBillPage(getDb(), { state: String(fd.get("state") ?? ""), name: String(fd.get("name") ?? ""), url: String(fd.get("url") ?? "") });
+    return done("Added. It's read only while Open States and LegiScan are both down for that state, or when you click Check.");
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function toggleBillPageAction(fd: FormData) {
+  await requireAdmin();
+  await setBillPageActive(getDb(), Number(fd.get("id")), fd.get("active") === "true");
+  revalidatePath("/settings");
+}
+
+export async function removeBillPageAction(fd: FormData) {
+  await requireAdmin();
+  await removeBillPage(getDb(), Number(fd.get("id")));
+  revalidatePath("/settings");
 }

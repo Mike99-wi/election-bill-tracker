@@ -51,3 +51,29 @@ export async function setNoticeSourceActive(db: DB, id: number, active: boolean)
 export async function removeNoticeSource(db: DB, id: number) {
   await db.delete(noticeSources).where(eq(noticeSources.id, id));
 }
+
+// ---- Legislature pages for the bill backup (target states only) ----
+import { billPages } from "@/db/schema";
+import { TARGET_STATES } from "@/lib/backup/pages";
+
+export async function addBillPage(db: DB, s: { state: string; name: string; url: string }) {
+  const name = s.name.trim();
+  if (!name) throw new Error("Enter a name for this page.");
+  if (!(TARGET_STATES as readonly string[]).includes(s.state)) throw new Error("Pick one of the target states.");
+  const raw = s.url.trim();
+  try {
+    const url = new URL(raw.replaceAll("{year}", "2000").replaceAll("{oddyear}", "1999"));
+    if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error();
+  } catch {
+    throw new Error("Enter the page's full web address, starting with https://");
+  }
+  await db.insert(billPages).values({ state: s.state, name, url: raw });
+}
+
+export async function setBillPageActive(db: DB, id: number, active: boolean) {
+  await db.update(billPages).set({ active }).where(eq(billPages.id, id));
+}
+
+export async function removeBillPage(db: DB, id: number) {
+  await db.delete(billPages).where(eq(billPages.id, id));
+}

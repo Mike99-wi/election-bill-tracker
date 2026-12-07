@@ -5,7 +5,7 @@
 import path from "node:path";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { getDb } from "./client";
-import { seedIfEmpty, seedMeetingSourcesIfEmpty, seedNoticeSourcesIfEmpty } from "./seed";
+import { seedIfEmpty, seedMeetingSourcesIfEmpty, seedNoticeSourcesIfEmpty, seedBillPagesIfEmpty } from "./seed";
 
 async function main() {
   if (!process.env.DATABASE_URL) {
@@ -17,7 +17,8 @@ async function main() {
   const terms = await seedIfEmpty(db);
   const sources = await seedMeetingSourcesIfEmpty(db);
   const noticePages = await seedNoticeSourcesIfEmpty(db);
-  console.log(`Database ready.${terms ? " Starting keyword lists added." : ""}${sources ? " Starting meeting pages added." : ""}${noticePages ? " Starting notice pages added." : ""}`);
+  const billPagesAdded = await seedBillPagesIfEmpty(db);
+  console.log(`Database ready.${terms ? " Starting keyword lists added." : ""}${sources ? " Starting meeting pages added." : ""}${noticePages ? " Starting notice pages added." : ""}${billPagesAdded ? " Starting legislature pages added." : ""}`);
 }
 
 main().then(

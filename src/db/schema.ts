@@ -27,7 +27,8 @@ export const bills = pgTable("bills", {
   latestAction: text("latest_action"),
   latestActionDate: date("latest_action_date"),
   committee: text("committee"),
-  openstatesUrl: text("openstates_url").notNull(),
+  /** Null for bills found by a backup source (LegiScan or a legislature's website). */
+  openstatesUrl: text("openstates_url"),
   stateUrl: text("state_url"),
   textUrl: text("text_url"),
   matchedTerms: text("matched_terms").array().notNull().default([]),
@@ -38,6 +39,8 @@ export const bills = pgTable("bills", {
   hearingDate: date("hearing_date"),
   /** Hidden from the default list by the team (not relevant). */
   hidden: boolean("hidden").notNull().default(false),
+  /** Where the record came from: openstates, legiscan (backup for every state) or web (Firecrawl backup for target states). */
+  source: text("source").notNull().default("openstates"),
 });
 
 export const filterTerms = pgTable(
@@ -72,6 +75,35 @@ export const ingestCursors = pgTable("ingest_cursors", {
   pendingStartedAt: timestamp("pending_started_at", { withTimezone: true }),
   nextPage: integer("next_page"),
 });
+
+/** Last run of each backup source per state (source: legiscan). */
+export const backupChecks = pgTable(
+  "backup_checks",
+  {
+    source: text("source").notNull(),
+    jurisdiction: text("jurisdiction").notNull(),
+    lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+    lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    lastFound: integer("last_found"),
+  },
+  (t) => [unique().on(t.source, t.jurisdiction)],
+);
+
+/** Legislature pages read with Firecrawl when Open States and LegiScan have both been down for a target state. */
+export const billPages = pgTable("bill_pages", {
+  id: serial("id").primaryKey(),
+  state: text("state").notNull(),
+  name: text("name").notNull(),
+  /** May contain {year} (current year) or {oddyear} (first year of the two-year session). */
+  url: text("url").notNull(),
+  active: boolean("active").notNull().default(true),
+  lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  lastFound: integer("last_found"),
+});
+
+export type BillPage = typeof billPages.$inferSelect;
 
 export const digestRuns = pgTable("digest_runs", {
   id: serial("id").primaryKey(),

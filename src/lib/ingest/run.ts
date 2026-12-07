@@ -1,10 +1,11 @@
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { bills, ingestRuns, ingestCursors, digestRecipients } from "@/db/schema";
 import type { DB } from "@/db/types";
 import type { OSBill } from "@/lib/openstates/types";
 import { normalizeBill } from "@/lib/openstates/normalize";
 import { JURISDICTIONS } from "@/lib/openstates/jurisdictions";
 import { matchBill, loadFilterTerms } from "@/lib/filter/match";
+import { sameBill } from "@/lib/bills/identifier";
 import { sendMail as defaultSendMail, isMailConfigured, type SendMail } from "@/lib/mail/send";
 
 export type IngestSummary = {
@@ -81,6 +82,11 @@ export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
       const startPage = resuming ? cursor!.nextPage! : 1;
       let lastPageDone = startPage - 1;
       let outOfTime = false;
+      // Bills a backup (LegiScan or a legislature's website) found first; Open States takes them over below.
+      const backups = await db
+        .select()
+        .from(bills)
+        .where(and(eq(bills.jurisdiction, jurisdiction), ne(bills.source, "openstates")));
       try {
         const pages = client.billsSince(jurisdiction, since, { startPage, onPageDone: (p) => (lastPageDone = p) });
         for await (const raw of pages) {
@@ -93,6 +99,7 @@ export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
           if (matched.length === 0) continue;
           summary.billsFound++;
           const existing = await db.select({ id: bills.id }).from(bills).where(eq(bills.id, bill.id));
+          const absorbed = backups.filter((b) => sameBill(b, bill));
           const fields = {
             jurisdiction: bill.jurisdiction,
             session: bill.session,
@@ -110,12 +117,25 @@ export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
             matchedTerms: matched,
             updatedAt: startedAt,
           };
+          // A backup copy keeps the team's notes and when the bill was first seen, so it isn't "new" twice.
+          const carried = absorbed.length
+            ? {
+                firstSeenAt: new Date(Math.min(...absorbed.map((b) => b.firstSeenAt.getTime()))),
+                backfilled: absorbed.every((b) => b.backfilled),
+                hidden: absorbed.some((b) => b.hidden),
+                hearingDate: absorbed.find((b) => b.hearingDate)?.hearingDate ?? null,
+              }
+            : null;
           await db
             .insert(bills)
             // A bill created before this window (seen because it was updated) isn't "new" for the digest.
-            .values({ id: bill.id, ...fields, firstSeenAt: now(), backfilled: isBackfill || new Date(raw.created_at) < since })
+            .values({ id: bill.id, ...fields, firstSeenAt: now(), backfilled: isBackfill || new Date(raw.created_at) < since, ...(carried ?? {}) })
             .onConflictDoUpdate({ target: bills.id, set: fields });
-          if (existing.length === 0) summary.newBills++;
+          if (absorbed.length) {
+            await db.delete(bills).where(inArray(bills.id, absorbed.map((b) => b.id)));
+            for (const b of absorbed) backups.splice(backups.indexOf(b), 1);
+          }
+          if (existing.length === 0 && !absorbed.length) summary.newBills++;
         }
         if (outOfTime) {
           // Remember where this scan got to; the next run continues from the first unfinished page.

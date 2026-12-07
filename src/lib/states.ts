@@ -10,3 +10,7 @@ export const STATE_CODES: Record<string, string> = {
   Virginia: "VA", Washington: "WA", "West Virginia": "WV", Wisconsin: "WI", Wyoming: "WY",
 };
 export const stateCode = (name: string) => STATE_CODES[name] ?? name.slice(0, 2).toUpperCase();
+
+const NAMES_BY_CODE: Record<string, string> = Object.fromEntries(Object.entries(STATE_CODES).map(([n, c]) => [c, n]));
+/** "OH" -> "Ohio". Unknown codes come back unchanged. */
+export const stateName = (code: string) => NAMES_BY_CODE[code.toUpperCase()] ?? code;

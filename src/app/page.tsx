@@ -91,7 +91,12 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
                   <span className="row-span-2 font-serif text-2xl font-semibold leading-none text-ink/80 sm:row-span-1" title={b.jurisdiction}>
                     {stateCode(b.jurisdiction)}
                   </span>
-                  <span className="text-sm font-semibold">{b.identifier}</span>
+                  <span className="text-sm font-semibold">
+                    {b.identifier}
+                    {b.source !== "openstates" && (
+                      <span className="block text-xs font-normal text-slate">{b.source === "legiscan" ? "via LegiScan" : "from state site"}</span>
+                    )}
+                  </span>
                   <span className="col-span-2 font-serif text-[15px] leading-snug sm:col-span-1">{b.title}</span>
                   <span className="hidden text-sm text-slate sm:block">{fmtDate(b.introducedDate)}</span>
                   <span className="col-start-2 justify-self-start text-sm sm:col-start-auto sm:justify-self-end">
@@ -101,6 +106,12 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
               </li>
             ))}
           </ol>
+        )}
+
+        {rows.some((b) => b.source === "legiscan") && (
+          <p className="mt-3 text-xs text-slate">
+            Bills marked &ldquo;via LegiScan&rdquo;: bill data from <a href="https://legiscan.com" target="_blank" rel="noreferrer" className="underline">LegiScan</a>, CC BY 4.0.
+          </p>
         )}
 
         {pages > 1 && (

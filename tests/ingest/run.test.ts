@@ -238,3 +238,31 @@ describe("resuming a big state across runs", () => {
     expect((await db.select().from(bills)).every((b) => b.backfilled)).toBe(true);
   });
 });
+
+describe("runIngest with backup bills", () => {
+  it("takes over a LegiScan copy of the same bill, keeping the team's notes and first-seen time", async () => {
+    const db = await createTestDb();
+    await seedTerms(db);
+    const seen = new Date("2027-01-08T18:00:00Z");
+    await db.insert(bills).values({
+      id: "legiscan:77", jurisdiction: "Ohio", session: "137th", identifier: "HB 7", title: "Election code", introducedDate: "2027-01-05",
+      source: "legiscan", matchedTerms: ["election"], firstSeenAt: seen, backfilled: false, hidden: true, hearingDate: "2027-02-03",
+    });
+    const s = await runIngest({ db, client: fakeClient({ Ohio: [osBill("b7", "Election code")] }), now: () => T0, jurisdictions: ["Ohio"] });
+    expect(s.newBills).toBe(0);
+    const rows = await db.select().from(bills);
+    expect(rows.map((r) => r.id)).toEqual(["b7"]);
+    expect(rows[0]).toMatchObject({ source: "openstates", hidden: true, hearingDate: "2027-02-03", backfilled: false });
+    expect(rows[0].firstSeenAt.toISOString()).toBe(seen.toISOString());
+  });
+
+  it("leaves a backup bill alone when the number matches a different session", async () => {
+    const db = await createTestDb();
+    await seedTerms(db);
+    await db.insert(bills).values({
+      id: "web:OH:HB7:2025", jurisdiction: "Ohio", session: "2025", identifier: "HB 7", title: "Election code", introducedDate: "2025-01-05", source: "web",
+    });
+    await runIngest({ db, client: fakeClient({ Ohio: [osBill("b7", "Election code")] }), now: () => T0, jurisdictions: ["Ohio"] });
+    expect((await db.select().from(bills)).map((r) => r.id).sort()).toEqual(["b7", "web:OH:HB7:2025"]);
+  });
+});

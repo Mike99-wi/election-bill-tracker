@@ -41,8 +41,17 @@ export default async function BillPage({ params }: { params: Promise<{ id: strin
           <div className="mt-6 flex flex-wrap gap-4 text-sm font-medium">
             {bill.stateUrl && <a href={bill.stateUrl} target="_blank" rel="noreferrer" className="text-st-new hover:underline">Official bill page</a>}
             {bill.textUrl && <a href={bill.textUrl} target="_blank" rel="noreferrer" className="text-st-new hover:underline">Bill text</a>}
-            <a href={bill.openstatesUrl} target="_blank" rel="noreferrer" className="text-st-new hover:underline">Open States record</a>
+            {bill.openstatesUrl && <a href={bill.openstatesUrl} target="_blank" rel="noreferrer" className="text-st-new hover:underline">Open States record</a>}
           </div>
+          {bill.source !== "openstates" && (
+            <p className="mt-4 max-w-[65ch] text-sm text-slate">
+              {bill.source === "legiscan" ? (
+                <>Bill data from <a href="https://legiscan.com" target="_blank" rel="noreferrer" className="underline">LegiScan</a> (CC BY 4.0). Open States hadn&apos;t listed this bill yet; it will take over the record when it does.</>
+              ) : (
+                <>Read from the legislature&apos;s website while Open States and LegiScan were unavailable. Some details may be missing; check the official bill page.</>
+              )}
+            </p>
+          )}
         </article>
 
         <aside className="self-start rounded border border-rule bg-white p-5">

@@ -1,6 +1,8 @@
-import { desc } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { filterTerms, ingestRuns, digestRecipients, meetingSources, noticeSources } from "@/db/schema";
+import { filterTerms, ingestRuns, digestRecipients, meetingSources, noticeSources, billPages, backupChecks } from "@/db/schema";
+import { TARGET_STATES, pageUrl } from "@/lib/backup/pages";
+import { statesNeedingWebsiteBackup } from "@/lib/backup/website";
 import { JURISDICTIONS } from "@/lib/openstates/jurisdictions";
 import { requireAdmin } from "@/lib/admin/require";
 import { isMailConfigured } from "@/lib/mail/send";
@@ -10,6 +12,7 @@ import {
   addTermAction, removeTermAction, rescanAction, addRecipientAction, removeRecipientAction,
   signOutAdminAction, ingestNowAction, addSourceAction, toggleSourceAction, removeSourceAction, checkMeetingsNowAction,
   addNoticeSourceAction, toggleNoticeSourceAction, removeNoticeSourceAction, checkNoticesNowAction, sendTestEmailAction,
+  runBackupsNowAction, addBillPageAction, toggleBillPageAction, removeBillPageAction,
 } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -25,18 +28,34 @@ const fmt = (d: Date | null) =>
   d ? d.toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "still running";
 const input = "rounded border border-rule bg-white px-2 py-1.5 text-sm";
 
+const currentTime = () => new Date();
+
+function legiscanStatus(checks: (typeof backupChecks.$inferSelect)[]) {
+  const dayAgo = Date.now() - 26 * 3_600_000;
+  return {
+    legiscanOk: checks.filter((c) => c.lastSuccessAt && c.lastSuccessAt.getTime() > dayAgo).length,
+    legiscanErrors: checks.filter((c) => c.lastError),
+    lastLegiscan: checks.reduce<Date | null>((m, c) => (c.lastCheckedAt && (!m || c.lastCheckedAt > m) ? c.lastCheckedAt : m), null),
+  };
+}
+
 export default async function SettingsPage() {
   await requireAdmin();
   const db = getDb();
   const mailOn = isMailConfigured();
   const meetingsOn = Boolean(process.env.FIRECRAWL_API_KEY);
-  const [terms, recipients, runs, sources, noticePages] = await Promise.all([
+  const legiscanOn = Boolean(process.env.LEGISCAN_API_KEY);
+  const [terms, recipients, runs, sources, noticePages, legPages, legiscanChecks, statesDown] = await Promise.all([
     db.select().from(filterTerms).orderBy(filterTerms.term),
     db.select().from(digestRecipients).orderBy(digestRecipients.email),
     db.select().from(ingestRuns).orderBy(desc(ingestRuns.startedAt)).limit(20),
     db.select().from(meetingSources).orderBy(meetingSources.state, meetingSources.name),
     db.select().from(noticeSources).orderBy(noticeSources.state, noticeSources.name),
+    db.select().from(billPages).orderBy(billPages.state, billPages.name),
+    db.select().from(backupChecks).where(eq(backupChecks.source, "legiscan")),
+    statesNeedingWebsiteBackup(db, currentTime()),
   ]);
+  const { legiscanOk, legiscanErrors, lastLegiscan } = legiscanStatus(legiscanChecks);
 
   return (
     <>
@@ -255,6 +274,73 @@ export default async function SettingsPage() {
               ))}
             </tbody>
           </table>
+        </section>
+        <section>
+          <h2 className="text-lg font-semibold">Bill backups</h2>
+          <p className="mt-1 max-w-2xl text-sm text-slate">
+            Open States is the main source. Each day around noon Central, LegiScan fills in any matching bills Open States hasn&apos;t listed yet, for every state; Open States takes those over when it catches up. If neither Open States nor LegiScan has worked for one of the ten target states in 48 hours, Firecrawl reads that state&apos;s legislature pages below instead.
+          </p>
+          <ul className="mt-3 space-y-1 text-sm">
+            <li>
+              <span className="font-medium">LegiScan:</span>{" "}
+              {legiscanOn ? (
+                <>
+                  {lastLegiscan ? `last run ${fmt(lastLegiscan)}, ${legiscanOk} of ${JURISDICTIONS.length} states checked in the last day.` : "not run yet."}
+                  {legiscanErrors.length > 0 && <span className="text-red-800"> Problems: {legiscanErrors.map((c) => `${c.jurisdiction}: ${c.lastError}`).join("; ")}</span>}
+                </>
+              ) : (
+                <span>off. Create a free account at legiscan.com, then add <code>LEGISCAN_API_KEY</code> in the Vercel project&apos;s environment variables and redeploy.</span>
+              )}
+            </li>
+            <li>
+              <span className="font-medium">Legislature pages:</span>{" "}
+              {meetingsOn ? (statesDown.length ? <span className="text-red-800">in use now for {statesDown.join(", ")}.</span> : "standing by; every target state has a working source.") : <span>off until <code>FIRECRAWL_API_KEY</code> is set.</span>}
+            </li>
+          </ul>
+          <ResultForm action={runBackupsNowAction} button="Run backups now" pendingLabel="Running…" className="mt-3" />
+          <table className="mt-4 w-full text-sm">
+            <thead className="text-left text-slate">
+              <tr className="border-b border-rule"><th className="py-2 font-normal">Legislature page</th><th className="font-normal">Last read</th><th className="font-normal">Bills found</th><th className="font-normal">Problem</th><th /></tr>
+            </thead>
+            <tbody>
+              {legPages.map((p) => (
+                <tr key={p.id} className={`border-b border-rule align-top ${p.active ? "" : "text-slate"}`}>
+                  <td className="py-2 pr-3">
+                    <span className="block text-xs text-slate">{p.state}</span>
+                    <a href={pageUrl(p.url, currentTime())} target="_blank" rel="noreferrer" className="hover:underline">{p.name}</a>
+                  </td>
+                  <td className="pr-3">{p.lastCheckedAt ? fmt(p.lastCheckedAt) : "Not yet"}</td>
+                  <td className="pr-3">{p.lastFound ?? "–"}</td>
+                  <td className="pr-3 text-red-800">{p.lastError ?? ""}</td>
+                  <td className="py-2">
+                    <div className="flex items-start justify-end gap-3 whitespace-nowrap">
+                      <ResultForm action={runBackupsNowAction} button="Check" pendingLabel="…" className="justify-end">
+                        <input type="hidden" name="pageId" value={p.id} />
+                      </ResultForm>
+                      <form action={toggleBillPageAction} className="py-1.5">
+                        <input type="hidden" name="id" value={p.id} />
+                        <input type="hidden" name="active" value={String(!p.active)} />
+                        <button className="text-slate hover:text-ink">{p.active ? "Pause" : "Resume"}</button>
+                      </form>
+                      <form action={removeBillPageAction} className="py-1.5">
+                        <input type="hidden" name="id" value={p.id} />
+                        <button className="text-slate hover:text-red-700">Remove</button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-2 max-w-2xl text-xs text-slate">Pages with &ldquo;check&rdquo; in the name may not list new bills with titles. Click Check once and fix the address if nothing comes back. In an address, {"{year}"} is the current year and {"{oddyear}"} the first year of the two-year session.</p>
+          <ResultForm action={addBillPageAction} button="Add legislature page" className="mt-4 max-w-4xl">
+            <select name="state" required aria-label="State" className={input} defaultValue="">
+              <option value="" disabled>State</option>
+              {TARGET_STATES.map((j) => <option key={j} value={j}>{j}</option>)}
+            </select>
+            <input name="name" required placeholder="Page name" aria-label="Page name" className={input} />
+            <input name="url" required placeholder="https://… bill list" aria-label="Legislature page address" className={`${input} min-w-64 flex-1`} />
+          </ResultForm>
         </section>
       </main>
     </>

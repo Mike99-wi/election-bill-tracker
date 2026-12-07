@@ -49,3 +49,14 @@ export async function seedNoticeSourcesIfEmpty(db: DB): Promise<boolean> {
   await db.insert(noticeSources).values(STARTING_NOTICE_SOURCES);
   return true;
 }
+
+import { billPages } from "./schema";
+import { STARTING_BILL_PAGES } from "@/lib/backup/pages";
+
+/** Adds the starting legislature pages for the bill backup only if none exist yet. */
+export async function seedBillPagesIfEmpty(db: DB): Promise<boolean> {
+  const [{ n }] = await db.select({ n: count() }).from(billPages);
+  if (n > 0) return false;
+  await db.insert(billPages).values(STARTING_BILL_PAGES);
+  return true;
+}
