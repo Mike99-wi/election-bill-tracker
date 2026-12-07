@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { meetingSources, meetings } from "@/db/schema";
 import type { DB } from "@/db/types";
-import type { MeetingExtractor, EntryType } from "./firecrawl";
+import type { MeetingExtractor, EntryType, ExtractedMeeting } from "./firecrawl";
 import { loadFilterTerms } from "@/lib/filter/match";
 import { electionTest } from "@/lib/filter/election";
 
@@ -35,6 +35,8 @@ export type MeetingsSummary = {
   failed: { name: string; error: string }[];
   /** Due sources not reached this run because time ran out; they go first next run. */
   remaining: number;
+  /** Pages whose main source failed and whose backup was read instead. */
+  usedBackup: string[];
 };
 
 export async function runMeetingsCheck(deps: {
@@ -76,7 +78,7 @@ export async function runMeetingsCheck(deps: {
   const stale = saved.filter((r) => !keep(r.sourceId, r));
   if (stale.length) await db.delete(meetings).where(inArray(meetings.id, stale.map((r) => r.id)));
 
-  const summary: MeetingsSummary = { checked: 0, found: 0, failed: [], remaining: 0 };
+  const summary: MeetingsSummary = { checked: 0, found: 0, failed: [], remaining: 0, usedBackup: [] };
   for (let i = 0; i < due.length; i++) {
     if (now().getTime() - startedAt.getTime() >= budgetMs) {
       summary.remaining = due.length - i;
@@ -86,7 +88,50 @@ export async function runMeetingsCheck(deps: {
     try {
       const today = now();
       const cutoff = new Date(today.getTime() - KEEP_PAST_DAYS * DAY).toISOString().slice(0, 10);
-      const found = (await extract(source, today)).filter((m) => m.date >= cutoff && keep(source.id, m));
+      let raw: ExtractedMeeting[];
+      let mainError: string | null = null;
+      try {
+        raw = await extract(source, today);
+      } catch (e) {
+        if (!source.backupUrl) throw e;
+        mainError = (e as Error).message;
+        try {
+          raw = await extract({ ...source, url: source.backupUrl }, today);
+        } catch (e2) {
+          throw new Error(`Main source failed: ${mainError} Backup also failed: ${(e2 as Error).message}`);
+        }
+      }
+      const found = raw.filter((m) => m.date >= cutoff && keep(source.id, m));
+      if (mainError) {
+        // Backup in use: add only meetings on days the board has nothing listed yet, and never change or remove
+        // what the main source published. The main source takes over again once it works.
+        const have = new Set(
+          (await db.select({ date: meetings.date }).from(meetings).where(eq(meetings.sourceId, source.id))).map((r) => r.date),
+        );
+        let added = 0;
+        for (const m of found) {
+          if (have.has(m.date)) continue;
+          have.add(m.date);
+          await db
+            .insert(meetings)
+            .values({
+              sourceId: source.id, title: m.title, date: m.date, time: m.time, location: m.location, agendaUrl: m.agendaUrl,
+              detailUrl: m.detailUrl ?? source.backupUrl, electionItems: m.electionItems,
+              entryType: entryTypeOf(m.title, m.entryType) ?? "meeting", via: "backup", firstSeenAt: now(), updatedAt: now(),
+            })
+            .onConflictDoNothing();
+          added++;
+        }
+        // Left due (lastCheckedAt unchanged) so the main source is tried again at the next daily run.
+        await db
+          .update(meetingSources)
+          .set({ lastError: `Main source failed, so the backup was used: ${mainError}`, lastVia: "backup", lastFound: added })
+          .where(eq(meetingSources.id, source.id));
+        summary.checked++;
+        summary.found += added;
+        summary.usedBackup.push(source.name);
+        continue;
+      }
       for (const m of found) {
         const fields = {
           time: m.time,
@@ -95,6 +140,7 @@ export async function runMeetingsCheck(deps: {
           detailUrl: m.detailUrl,
           electionItems: m.electionItems,
           entryType: entryTypeOf(m.title, m.entryType) ?? "meeting",
+          via: "main",
           updatedAt: now(),
         };
         await db
@@ -113,7 +159,7 @@ export async function runMeetingsCheck(deps: {
       if (gone.length) await db.delete(meetings).where(inArray(meetings.id, gone));
       await db
         .update(meetingSources)
-        .set({ lastCheckedAt: now(), lastError: null, lastFound: found.length })
+        .set({ lastCheckedAt: now(), lastError: null, lastFound: found.length, lastVia: "main" })
         .where(eq(meetingSources.id, source.id));
       summary.checked++;
       summary.found += found.length;

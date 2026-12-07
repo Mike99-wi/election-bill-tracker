@@ -68,6 +68,11 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
                           {m.source.name}: {m.title}
                         </p>
                         {m.location && <p className="text-sm text-slate">{m.location}</p>}
+                        {m.via === "backup" && (
+                          <p className="mt-1 text-xs text-amber-800">
+                            From the board&apos;s backup source while its main page is down. Confirm on the board&apos;s own page.
+                          </p>
+                        )}
                         {m.electionItems && <p className="mt-1 text-sm">Election items: {m.electionItems}</p>}
                         <p className="mt-1 text-xs text-slate">{KIND_LABEL[m.source.kind]}</p>
                       </div>

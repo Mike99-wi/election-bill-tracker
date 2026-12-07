@@ -26,3 +26,19 @@ describe("meeting source settings", () => {
     expect(await db.select().from(meetingSources)).toEqual([]);
   });
 });
+
+describe("setSourceBackup", () => {
+  it("saves, rejects bad or same addresses, and clears", async () => {
+    const { createTestDb } = await import("../helpers/testDb");
+    const { meetingSources } = await import("@/db/schema");
+    const { setSourceBackup } = await import("@/lib/settings/sources");
+    const db = await createTestDb();
+    const [s] = await db.insert(meetingSources).values({ state: "Nevada", name: "Washoe", url: "https://washoe-nv.legistar.com/Calendar.aspx", kind: "general" }).returning();
+    await setSourceBackup(db, s.id, "https://washoelife.washoecounty.gov/feed/");
+    expect((await db.select().from(meetingSources))[0].backupUrl).toBe("https://washoelife.washoecounty.gov/feed/");
+    await expect(setSourceBackup(db, s.id, "nope")).rejects.toThrow("https://");
+    await expect(setSourceBackup(db, s.id, "https://washoe-nv.legistar.com/Calendar.aspx")).rejects.toThrow("different page");
+    await setSourceBackup(db, s.id, "  ");
+    expect((await db.select().from(meetingSources))[0].backupUrl).toBeNull();
+  });
+});

@@ -129,6 +129,10 @@ export const meetingSources = pgTable("meeting_sources", {
   name: text("name").notNull(),
   url: text("url").notNull(),
   kind: sourceKind("kind").notNull(),
+  /** Official second source (page or feed), read only when the main one fails. It can add meetings but never removes them. */
+  backupUrl: text("backup_url"),
+  /** Which source the last successful check used: main or backup. */
+  lastVia: text("last_via"),
   active: boolean("active").notNull().default(true),
   lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
   lastError: text("last_error"),
@@ -152,6 +156,8 @@ export const meetings = pgTable(
     electionItems: text("election_items"),
     /** meeting, training or deadline (calendars mix all three). */
     entryType: text("entry_type").notNull().default("meeting"),
+    /** main: from the board's main source; backup: added from its backup source while the main one was down. */
+    via: text("via").notNull().default("main"),
     firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

@@ -19,6 +19,25 @@ export async function addSource(db: DB, s: { state: string; name: string; url: s
   await db.insert(meetingSources).values({ state: s.state, name, url: url.toString(), kind: s.kind });
 }
 
+/** Sets or clears a meeting page's backup source (a page or feed read only when the main one fails). */
+export async function setSourceBackup(db: DB, id: number, backupUrl: string) {
+  const raw = backupUrl.trim();
+  if (!raw) {
+    await db.update(meetingSources).set({ backupUrl: null }).where(eq(meetingSources.id, id));
+    return;
+  }
+  let url: URL;
+  try {
+    url = new URL(raw);
+    if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error();
+  } catch {
+    throw new Error("Enter the backup's full web address, starting with https://");
+  }
+  const [src] = await db.select({ url: meetingSources.url }).from(meetingSources).where(eq(meetingSources.id, id));
+  if (src && src.url === url.toString()) throw new Error("The backup has to be a different page from the main one.");
+  await db.update(meetingSources).set({ backupUrl: url.toString() }).where(eq(meetingSources.id, id));
+}
+
 export async function setSourceActive(db: DB, id: number, active: boolean) {
   await db.update(meetingSources).set({ active }).where(eq(meetingSources.id, id));
 }

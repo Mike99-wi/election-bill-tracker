@@ -177,3 +177,54 @@ describe("entries a page stops showing", () => {
     expect((await db.select().from(meetings).orderBy(meetings.date)).map((r) => r.title)).toEqual(["Regular Meeting", "Special Meeting"]);
   });
 });
+
+describe("backup sources", () => {
+  const MAIN = "https://example.gov/0";
+  const BACKUP = "https://backup.example.gov/feed/";
+
+  it("uses the backup only when the main source fails, adds only days with nothing listed, and removes nothing", async () => {
+    const db = await createTestDb();
+    const [s] = await addSources(db, 1);
+    await db.update(meetingSources).set({ backupUrl: BACKUP }).where(eq(meetingSources.id, s.id));
+    await db.insert(meetings).values({ sourceId: s.id, title: "Regular Meeting", date: "2026-12-10", time: "9:00 AM" });
+    const read: string[] = [];
+    const r = await runMeetingsCheck({
+      db, now: () => NOW,
+      extract: async (src) => {
+        read.push(src.url);
+        if (src.url === MAIN) throw new Error("Legistar 500");
+        return [m("UPCOMING BOARD MEETING", "2026-12-10", { time: "10:00 AM" }), m("Special Meeting - canvass", "2026-12-12")];
+      },
+    });
+    expect(read).toEqual([MAIN, BACKUP]);
+    expect(r.usedBackup).toEqual(["Board 0"]);
+    const rows = await db.select().from(meetings).orderBy(meetings.date);
+    expect(rows.map((x) => [x.date, x.title, x.time, x.via])).toEqual([
+      ["2026-12-10", "Regular Meeting", "9:00 AM", "main"],
+      ["2026-12-12", "Special Meeting - canvass", null, "backup"],
+    ]);
+    const [src] = await db.select().from(meetingSources);
+    expect(src).toMatchObject({ lastVia: "backup", lastCheckedAt: null });
+    expect(src.lastError).toMatch(/backup was used: Legistar 500/);
+  });
+
+  it("lets the main source take over again, replacing backup entries", async () => {
+    const db = await createTestDb();
+    const [s] = await addSources(db, 1);
+    await db.update(meetingSources).set({ backupUrl: BACKUP }).where(eq(meetingSources.id, s.id));
+    await db.insert(meetings).values({ sourceId: s.id, title: "UPCOMING BOARD MEETING", date: "2026-12-12", via: "backup" });
+    await runMeetingsCheck({ db, now: () => NOW, extract: async () => [m("Board Meeting", "2026-12-12")] });
+    const rows = await db.select().from(meetings);
+    expect(rows.map((x) => [x.title, x.via])).toEqual([["Board Meeting", "main"]]);
+    const [src] = await db.select().from(meetingSources);
+    expect(src).toMatchObject({ lastVia: "main", lastError: null });
+  });
+
+  it("reports both failures when the backup fails too", async () => {
+    const db = await createTestDb();
+    const [s] = await addSources(db, 1);
+    await db.update(meetingSources).set({ backupUrl: BACKUP }).where(eq(meetingSources.id, s.id));
+    const r = await runMeetingsCheck({ db, now: () => NOW, extract: async (src) => { throw new Error(src.url === MAIN ? "main down" : "backup down"); } });
+    expect(r.failed[0].error).toBe("Main source failed: main down Backup also failed: backup down");
+  });
+});

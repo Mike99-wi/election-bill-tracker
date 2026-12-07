@@ -12,7 +12,7 @@ import { rescanBills } from "@/lib/ingest/rescan";
 import { runIngest } from "@/lib/ingest/run";
 import { createClient } from "@/lib/openstates/client";
 import { JURISDICTIONS } from "@/lib/openstates/jurisdictions";
-import { addSource, setSourceActive, removeSource, addNoticeSource, setNoticeSourceActive, removeNoticeSource, addBillPage, setBillPageActive, removeBillPage } from "@/lib/settings/sources";
+import { addSource, setSourceBackup, setSourceActive, removeSource, addNoticeSource, setNoticeSourceActive, removeNoticeSource, addBillPage, setBillPageActive, removeBillPage } from "@/lib/settings/sources";
 import { runBackups } from "@/lib/backup/run";
 import { createNoticeExtractor, createCommentReader } from "@/lib/notices/firecrawl";
 import { runNoticesCheck } from "@/lib/notices/run";
@@ -135,10 +135,22 @@ export async function checkMeetingsNowAction(_: ActionState, fd: FormData): Prom
   revalidatePath("/meetings");
   return done(
     `Checked ${s.checked} page${s.checked === 1 ? "" : "s"}, found ${s.found} meetings.` +
+      (s.usedBackup.length ? ` Used the backup for ${s.usedBackup.join(", ")} because the main source failed.` : "") +
       (s.failed.length ? ` Failed: ${s.failed.map((f) => f.name).join(", ")}.` : "") +
       (s.remaining ? ` ${s.remaining} more are due; the daily run will get them, or click again.` : "") +
       (!id && s.checked === 0 && !s.failed.length ? " Every page was checked within the last week." : ""),
   );
+}
+
+export async function setSourceBackupAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAdmin();
+  try {
+    const url = String(fd.get("backupUrl") ?? "");
+    await setSourceBackup(getDb(), Number(fd.get("id")), url);
+    return done(url.trim() ? "Backup saved. It's read only when the main source fails." : "Backup removed.");
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 // ---- Notice pages ----

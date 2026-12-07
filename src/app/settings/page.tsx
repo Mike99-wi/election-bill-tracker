@@ -13,7 +13,7 @@ import {
   addTermAction, removeTermAction, rescanAction, addRecipientAction, removeRecipientAction,
   signOutAdminAction, ingestNowAction, addSourceAction, toggleSourceAction, removeSourceAction, checkMeetingsNowAction,
   addNoticeSourceAction, toggleNoticeSourceAction, removeNoticeSourceAction, checkNoticesNowAction, sendTestEmailAction,
-  runBackupsNowAction, addBillPageAction, toggleBillPageAction, removeBillPageAction,
+  runBackupsNowAction, setSourceBackupAction, addBillPageAction, toggleBillPageAction, removeBillPageAction,
 } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -154,11 +154,20 @@ export default async function SettingsPage() {
                     <span className="block text-xs text-slate">{s.state}</span>
                     <a href={s.url} target="_blank" rel="noreferrer" className="hover:underline">{s.name}</a>
                     {readsFromFeed(s.url) && <span className="ml-2 rounded border border-rule px-1 text-xs text-slate" title="Read from the agency's feed, not through Firecrawl">Feed, no credits</span>}
+                    <details className="mt-1 text-xs text-slate">
+                      <summary className="cursor-pointer">
+                        {s.backupUrl ? <>Backup: <a href={s.backupUrl} target="_blank" rel="noreferrer" className="underline">{new URL(s.backupUrl).hostname}</a></> : "Add a backup source"}
+                      </summary>
+                      <ResultForm action={setSourceBackupAction} button="Save backup" className="mt-1">
+                        <input type="hidden" name="id" value={s.id} />
+                        <input name="backupUrl" defaultValue={s.backupUrl ?? ""} placeholder="https://… official page or feed (blank to remove)" aria-label={`Backup source for ${s.name}`} className={`${input} min-w-72 flex-1`} />
+                      </ResultForm>
+                    </details>
                   </td>
                   <td className="pr-3">{{ election: "Election board", certification: "Canvass / ballot", general: "County board" }[s.kind]}</td>
                   <td className="pr-3">{s.lastCheckedAt ? fmt(s.lastCheckedAt) : "Not yet"}</td>
                   <td className="pr-3">{s.lastFound ?? "–"}</td>
-                  <td className="pr-3 text-red-800">{s.lastError ?? ""}</td>
+                  <td className={`pr-3 ${s.lastVia === "backup" ? "text-amber-800" : "text-red-800"}`}>{s.lastError ?? ""}</td>
                   <td className="py-2">
                     <div className="flex items-start justify-end gap-3 whitespace-nowrap">
                     <ResultForm action={checkMeetingsNowAction} button="Check" pendingLabel="…" className="justify-end">

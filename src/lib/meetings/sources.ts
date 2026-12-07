@@ -3,7 +3,8 @@
  * RSS feeds and Legistar boards are read directly (no Firecrawl credits); other pages go through Firecrawl.
  */
 export type SourceKind = "election" | "certification" | "general";
-export type SourceSeed = { state: string; name: string; url: string; kind: SourceKind };
+/** backupUrl: an official second source read only when the main one fails. */
+export type SourceSeed = { state: string; name: string; url: string; kind: SourceKind; backupUrl?: string };
 
 export const STARTING_SOURCES: SourceSeed[] = [
   // Wisconsin
@@ -33,8 +34,8 @@ export const STARTING_SOURCES: SourceSeed[] = [
   { state: "Arizona", name: "Pima County Board of Supervisors", url: "https://pima.legistar.com/Calendar.aspx", kind: "general" },
   // Nevada
   { state: "Nevada", name: "Nevada Secretary of State public meetings", url: "https://www.nvsos.gov/sos-information/news/public-notices", kind: "general" },
-  { state: "Nevada", name: "Clark County Commission", url: "https://clark.legistar.com/Calendar.aspx", kind: "general" },
-  { state: "Nevada", name: "Washoe County Commission", url: "https://washoe-nv.legistar.com/Calendar.aspx", kind: "general" },
+  { state: "Nevada", name: "Clark County Commission", url: "https://clark.legistar.com/Calendar.aspx", kind: "general", backupUrl: "https://www.clarkcountynv.gov/government/board_of_county_commissioners/county-meeting-agendas" },
+  { state: "Nevada", name: "Washoe County Commission", url: "https://washoe-nv.legistar.com/Calendar.aspx", kind: "general", backupUrl: "https://washoelife.washoecounty.gov/category/washoe-county/board-of-county-commissioners/commission-agenda/feed/" },
   // Ohio
   { state: "Ohio", name: "Ohio Ballot Board", url: "https://www.ohiosos.gov/office/duties-and-responsibilities/ohio-ballot-board/currently-circulating-petitions", kind: "certification" },
   { state: "Ohio", name: "Franklin County Board of Elections", url: "https://vote.franklincountyohio.gov/about/calendar", kind: "election" },
