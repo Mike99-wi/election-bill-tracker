@@ -36,7 +36,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     <>
       <Header />
       <main className="mx-auto max-w-6xl px-6 py-8">
-        <h1 className="font-serif text-3xl font-semibold tracking-tight">Calendar</h1>
+        <h1 className="font-serif text-3xl font-semibold tracking-tight">Election Deadlines</h1>
         <p className="mt-2 max-w-2xl text-sm text-slate">
           Statutory election deadlines for 2027 and 2028 in the ten tracked states: ballot access, poll workers, logic and accuracy testing,
           observers, ballot processing and the canvass. Each date is worked out from the statute linked beside it, as of December 2026.

@@ -11,7 +11,7 @@ export function Header() {
           <Link href="/" className="hover:text-white">Bills</Link>
           <Link href="/meetings" className="hover:text-white">Public Meeting Calendar</Link>
           <Link href="/notices" className="hover:text-white">Notices</Link>
-          <Link href="/calendar" className="hover:text-white">Calendar</Link>
+          <Link href="/calendar" className="hover:text-white">Election Deadlines</Link>
           <Link href="/settings" className="hover:text-white">Settings</Link>
         </nav>
       </div>
