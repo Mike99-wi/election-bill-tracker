@@ -111,7 +111,10 @@ export default async function NoticesPage({ searchParams }: { searchParams: Prom
                         <div>
                           <div className="flex gap-2">
                             <dt className="text-slate">Comments due</dt>
-                            <dd className={!closed ? "font-semibold text-brand-red" : ""}>{fmtDay(n.commentDeadline)}</dd>
+                            <dd className={!closed ? "font-semibold text-brand-red" : ""}>
+                              {fmtDay(n.commentDeadline)}
+                              {n.commentTime && <span className="font-normal">, {n.commentTime}</span>}
+                            </dd>
                           </div>
                           {left !== null && (
                             <p className={`text-xs ${soon ? "font-semibold text-brand-red" : "text-slate"}`}>
@@ -128,6 +131,19 @@ export default async function NoticesPage({ searchParams }: { searchParams: Prom
                       )}
                       {!n.commentDeadline && !n.hearingDate && <p className="text-slate">No deadline listed</p>}
                     </dl>
+                    {(n.commentHow || n.commentEmail || n.commentUrl || n.hearingDetails) && (
+                      <div className="space-y-1 border-l-2 border-rule pl-2 text-xs">
+                        <p className="font-semibold text-ink">How to comment</p>
+                        {n.commentHow && <p>{n.commentHow}</p>}
+                        {n.commentEmail && (
+                          <p>Email: <a href={`mailto:${n.commentEmail}`} className="underline">{n.commentEmail}</a></p>
+                        )}
+                        {n.commentUrl && (
+                          <p><a href={n.commentUrl} target="_blank" rel="noreferrer" className="font-medium text-st-new underline">Online comment form</a></p>
+                        )}
+                        {n.hearingDetails && <p><span className="text-slate">Hearing:</span> {n.hearingDetails}</p>}
+                      </div>
+                    )}
                     <form action={toggleNoticeHidden}>
                       <input type="hidden" name="noticeId" value={n.id} />
                       <input type="hidden" name="hide" value={String(!n.hidden)} />

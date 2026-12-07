@@ -11,6 +11,19 @@ export type ExtractedNotice = {
   url: string | null;
 };
 
+export type CommentDetails = {
+  commentDeadline: string | null;
+  commentTime: string | null;
+  commentHow: string | null;
+  commentEmail: string | null;
+  commentUrl: string | null;
+  hearingDate: string | null;
+  hearingDetails: string | null;
+};
+
+/** Reads one notice (web page or PDF) for how and by when to submit public comments. */
+export type CommentReader = (url: string, title: string, today: Date) => Promise<CommentDetails>;
+
 export type NoticeExtractor = (source: { state: string; name: string; url: string }, today: Date) => Promise<ExtractedNotice[]>;
 
 const SCHEMA = {
@@ -111,5 +124,59 @@ export function createNoticeExtractor(opts: { apiKey: string; fetch?: typeof fet
       });
     }
     return out;
+  };
+}
+
+const DETAILS_SCHEMA = {
+  type: "object",
+  properties: {
+    commentDeadline: { type: ["string", "null"], description: "YYYY-MM-DD, last day to submit public comments" },
+    commentTime: { type: ["string", "null"], description: "Time of day comments are due, e.g. 5:00 p.m. CT" },
+    commentHow: { type: ["string", "null"], description: "How to submit comments, in one or two sentences: by email, mail, online form or at the hearing, and to whom (name, office, mailing address)" },
+    commentEmail: { type: ["string", "null"] },
+    commentUrl: { type: ["string", "null"], description: "Link to an online comment form or portal" },
+    hearingDate: { type: ["string", "null"], description: "YYYY-MM-DD" },
+    hearingDetails: { type: ["string", "null"], description: "Hearing time and place or call-in or video link, and how to register to testify" },
+  },
+};
+
+function detailsPrompt(title: string, today: string): string {
+  return (
+    `This is the notice "${title}". Today is ${today}. Find how members of the public can comment on it. ` +
+    `Give the last day to submit comments (commentDeadline, YYYY-MM-DD) and the time of day if stated, how to submit (email, mail, online form, at a hearing) and to whom, ` +
+    `with the mailing address if given, the email address, a link to any online comment form, and any public hearing's date, time, place or call-in details and how to sign up to testify. ` +
+    `commentDeadline is only the last day for public comments: never an expiration, effective or final-rule date. Copy details as written; use null for anything not stated. Do not invent addresses or emails.`
+  );
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function createCommentReader(opts: { apiKey: string; fetch?: typeof fetch }): CommentReader {
+  const doFetch = opts.fetch ?? fetch;
+  return async (url, title, today) => {
+    const res = await doFetch("https://api.firecrawl.dev/v2/scrape", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${opts.apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        url,
+        formats: [{ type: "json", schema: DETAILS_SCHEMA, prompt: detailsPrompt(title, today.toISOString().slice(0, 10)) }],
+        onlyMainContent: true,
+        parsers: [{ type: "pdf", maxPages: 15 }],
+        maxAge: 86_400_000,
+        timeout: 90_000,
+      }),
+    });
+    if (!res.ok) throw new FirecrawlError(`Firecrawl ${res.status}: ${(await res.text()).slice(0, 200)}`, res.status);
+    const r = ((await res.json()) as { data?: { json?: Record<string, unknown> } }).data?.json ?? {};
+    const email = str(r.commentEmail)?.replace(/^mailto:/i, "") ?? null;
+    return {
+      commentDeadline: nearFuture(day(r.commentDeadline), today),
+      commentTime: str(r.commentTime),
+      commentHow: str(r.commentHow),
+      commentEmail: email && EMAIL.test(email) ? email : null,
+      commentUrl: cleanUrl(r.commentUrl, url),
+      hearingDate: nearFuture(day(r.hearingDate), today),
+      hearingDetails: str(r.hearingDetails),
+    };
   };
 }

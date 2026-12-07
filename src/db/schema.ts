@@ -191,6 +191,17 @@ export const notices = pgTable(
     commentDeadline: date("comment_deadline"),
     hearingDate: date("hearing_date"),
     url: text("url"),
+    /** How to comment, read from the notice itself: time of day the period closes (e.g. "5:00 p.m."). */
+    commentTime: text("comment_time"),
+    /** How to submit (e.g. "Email or mail written comments to Jane Doe, Elections Division, PO Box 2973, Madison WI"). */
+    commentHow: text("comment_how"),
+    commentEmail: text("comment_email"),
+    /** An online comment form or portal. */
+    commentUrl: text("comment_url"),
+    /** Time and place of the hearing, and how to attend or testify. */
+    hearingDetails: text("hearing_details"),
+    /** When the notice itself was last read for comment details (null: not yet). */
+    detailsCheckedAt: timestamp("details_checked_at", { withTimezone: true }),
     hidden: boolean("hidden").notNull().default(false),
     firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

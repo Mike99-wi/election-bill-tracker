@@ -65,3 +65,18 @@ describe("notice extraction", () => {
     await expect(h.extract(source, new Date())).rejects.toThrow(/Firecrawl 402/);
   });
 });
+
+describe("createCommentReader", () => {
+  it("cleans up what the notice says about commenting", async () => {
+    const { createCommentReader } = await import("@/lib/notices/firecrawl");
+    const fetch = async () => new Response(JSON.stringify({ data: { json: {
+      commentDeadline: "2026-12-18", commentTime: "5:00 p.m.", commentHow: "Mail to Office of Elections.",
+      commentEmail: "mailto:rules@ohiosos.gov", commentUrl: "/comment", hearingDate: "2029-01-01", hearingDetails: "  ",
+    } } }));
+    const read = createCommentReader({ apiKey: "k", fetch: fetch as typeof globalThis.fetch });
+    expect(await read("https://sos.example/notice.pdf", "Rule", new Date("2026-12-01T00:00:00Z"))).toEqual({
+      commentDeadline: "2026-12-18", commentTime: "5:00 p.m.", commentHow: "Mail to Office of Elections.",
+      commentEmail: "rules@ohiosos.gov", commentUrl: "https://sos.example/comment", hearingDate: null, hearingDetails: null,
+    });
+  });
+});

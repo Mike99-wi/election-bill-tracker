@@ -95,3 +95,48 @@ describe("runNoticesCheck", () => {
     expect(broken.lastError).toBe("Firecrawl 500: oops");
   });
 });
+
+describe("comment details", () => {
+  it("opens open notices once for how to comment, and keeps details and dates through later list checks", async () => {
+    const db = await createTestDb();
+    await db.insert(filterTerms).values([{ term: "ballot", type: "include" }]);
+    const [s] = await db.insert(noticeSources).values({ state: "Wisconsin", name: "WI", url: "https://a.gov" }).returning();
+    const opened: string[] = [];
+    const readDetails = async (url: string) => {
+      opened.push(url);
+      return {
+        commentDeadline: "2026-12-18", commentTime: "4:30 p.m.", commentHow: "Email or mail to the Elections Commission, PO Box 7984, Madison WI 53707.",
+        commentEmail: "elections@wi.gov", commentUrl: "https://comments.wi.gov/form", hearingDate: null, hearingDetails: null,
+      };
+    };
+    const list = [
+      n("Absentee ballot envelope rule", { url: "https://a.gov/rule1" }),
+      n("Ballot design rule", { url: "https://a.gov/rule2", commentDeadline: "2026-11-01" }),
+      n("Ballot box rule"),
+    ];
+    const r = await runNoticesCheck({ db, now: () => NOW, extract: async () => list, readDetails });
+    expect(opened).toEqual(["https://a.gov/rule1"]);
+    expect(r.detailsRead).toBe(1);
+    await runNoticesCheck({ db, now: () => new Date(NOW.getTime() + DAY), sourceIds: [s.id], extract: async () => list, readDetails });
+    expect(opened).toHaveLength(1);
+    const [row] = await db.select().from(notices).where(eq(notices.title, "Absentee ballot envelope rule"));
+    expect(row).toMatchObject({
+      commentDeadline: "2026-12-18", commentTime: "4:30 p.m.", commentEmail: "elections@wi.gov", commentUrl: "https://comments.wi.gov/form",
+    });
+  });
+
+  it("marks a notice it couldn't open and moves on", async () => {
+    const db = await createTestDb();
+    await db.insert(filterTerms).values([{ term: "ballot", type: "include" }]);
+    await db.insert(noticeSources).values({ state: "Iowa", name: "IA", url: "https://a.gov" });
+    const r = await runNoticesCheck({
+      db, now: () => NOW,
+      extract: async () => [n("Ballot rule", { url: "https://a.gov/x", commentDeadline: "2026-12-20" })],
+      readDetails: async () => { throw new Error("Firecrawl 408"); },
+    });
+    expect(r.detailsRead).toBe(0);
+    const [row] = await db.select().from(notices);
+    expect(row.detailsCheckedAt).not.toBeNull();
+    expect(row.commentDeadline).toBe("2026-12-20");
+  });
+});

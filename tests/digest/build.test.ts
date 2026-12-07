@@ -93,3 +93,15 @@ describe("buildDigest notices section", () => {
   });
 });
 
+
+describe("notice comment details in the email", () => {
+  it("says how to comment when the notice gives an email or form", () => {
+    const d = buildDigest({ bills: [], lastIngestAt: null, appUrl: APP, notices: [{
+      state: "Ohio", title: "Poll book rule", agency: null, commentDeadline: "2026-12-18", hearingDate: null, link: null, isNew: true,
+      commentTime: "5:00 p.m.", commentEmail: "rules@ohiosos.gov", commentUrl: null,
+    }] });
+    expect(d.text).toContain("Comments due Fri, Dec 18, 5:00 p.m.");
+    expect(d.text).toContain("Comment by email rules@ohiosos.gov");
+    expect(d.html).toContain('href="mailto:rules@ohiosos.gov"');
+  });
+});

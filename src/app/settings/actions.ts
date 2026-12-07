@@ -14,7 +14,7 @@ import { createClient } from "@/lib/openstates/client";
 import { JURISDICTIONS } from "@/lib/openstates/jurisdictions";
 import { addSource, setSourceActive, removeSource, addNoticeSource, setNoticeSourceActive, removeNoticeSource, addBillPage, setBillPageActive, removeBillPage } from "@/lib/settings/sources";
 import { runBackups } from "@/lib/backup/run";
-import { createNoticeExtractor } from "@/lib/notices/firecrawl";
+import { createNoticeExtractor, createCommentReader } from "@/lib/notices/firecrawl";
 import { runNoticesCheck } from "@/lib/notices/run";
 import { sendTestDigest } from "@/lib/digest/run";
 import { createExtractor } from "@/lib/meetings/firecrawl";
@@ -180,11 +180,13 @@ export async function checkNoticesNowAction(_: ActionState, fd: FormData): Promi
   const s = await runNoticesCheck({
     db: getDb(),
     extract: createNoticeExtractor({ apiKey }),
+    readDetails: createCommentReader({ apiKey }),
     ...(id ? { sourceIds: [id], force: true } : {}),
   });
   revalidatePath("/notices");
   return done(
     `Checked ${s.checked} page${s.checked === 1 ? "" : "s"}, found ${s.found} notice${s.found === 1 ? "" : "s"}.` +
+      (s.detailsRead ? ` Read comment details for ${s.detailsRead}.` : "") +
       (s.failed.length ? ` Failed: ${s.failed.map((f) => f.name).join(", ")}.` : "") +
       (s.remaining ? ` ${s.remaining} more are due; the daily run will get them, or click again.` : "") +
       (!id && s.checked === 0 && !s.failed.length ? " Every page was checked within the last week." : ""),

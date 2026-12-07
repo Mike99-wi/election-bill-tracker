@@ -78,6 +78,13 @@
       "when": 1796658884655,
       "tag": "0010_clear_bucks_montgomery",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796659188660,
+      "tag": "0011_notice_comment_details",
+      "breakpoints": true
     }
   ]
 }

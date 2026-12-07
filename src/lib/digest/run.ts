@@ -73,6 +73,9 @@ async function composeDigest(db: DB, now: Date, appUrl: string, rows: DigestBill
     hearingDate: n.hearingDate && n.hearingDate >= today ? n.hearingDate : null,
     link: n.url ?? n.source.url.replaceAll("{year}", today.slice(0, 4)),
     isNew: n.firstSeenAt >= newSince,
+    commentTime: n.commentTime,
+    commentEmail: n.commentEmail,
+    commentUrl: n.commentUrl,
   }));
   return buildDigest({ bills: rows, lastIngestAt: lastIngest?.finishedAt ?? null, appUrl, meetings: upcoming, notices: noticeList });
 }

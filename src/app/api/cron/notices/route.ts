@@ -8,7 +8,7 @@ export async function GET(req: Request) {
   const apiKey = process.env.FIRECRAWL_API_KEY;
   if (!apiKey) return Response.json({ skipped: "FIRECRAWL_API_KEY is not set" });
   const { getDb } = await import("@/db/client");
-  const { createNoticeExtractor } = await import("@/lib/notices/firecrawl");
+  const { createNoticeExtractor, createCommentReader } = await import("@/lib/notices/firecrawl");
   const { runNoticesCheck } = await import("@/lib/notices/run");
-  return Response.json(await runNoticesCheck({ db: getDb(), extract: createNoticeExtractor({ apiKey }) }));
+  return Response.json(await runNoticesCheck({ db: getDb(), extract: createNoticeExtractor({ apiKey }), readDetails: createCommentReader({ apiKey }) }));
 }

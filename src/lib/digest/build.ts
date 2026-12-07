@@ -22,7 +22,16 @@ function meetingsSection(meetings: DigestMeeting[], appUrl: string) {
   return { text, html };
 }
 
-export type DigestNotice = { state: string; title: string; agency: string | null; commentDeadline: string | null; hearingDate: string | null; link: string | null; isNew: boolean };
+export type DigestNotice = {
+  state: string; title: string; agency: string | null; commentDeadline: string | null; hearingDate: string | null; link: string | null; isNew: boolean;
+  commentTime?: string | null; commentEmail?: string | null; commentUrl?: string | null;
+};
+
+/** "Comment: email x@y.gov or online form" for the email, when the notice says how. */
+function howToComment(n: DigestNotice): string | null {
+  const ways = [n.commentEmail && `email ${n.commentEmail}`, n.commentUrl && `online form ${n.commentUrl}`].filter(Boolean);
+  return ways.length ? `Comment by ${ways.join(" or ")}` : null;
+}
 
 function noticesSection(list: DigestNotice[], appUrl: string) {
   if (list.length === 0) return { text: [] as string[], html: [] as string[] };
@@ -30,14 +39,21 @@ function noticesSection(list: DigestNotice[], appUrl: string) {
   const text = ["", heading];
   const html = [`<h3 style="margin:24px 0 4px">${heading}</h3><ul style="margin:0;padding-left:18px">`];
   for (const n of list) {
-    const dates = [n.hearingDate && `Hearing ${meetingDay(n.hearingDate)}`, n.commentDeadline && `Comments due ${meetingDay(n.commentDeadline)}`]
+    const dates = [n.hearingDate && `Hearing ${meetingDay(n.hearingDate)}`, n.commentDeadline && `Comments due ${meetingDay(n.commentDeadline)}${n.commentTime ? `, ${n.commentTime}` : ""}`]
       .filter(Boolean)
       .join(", ") || "no deadline listed";
     const who = [n.state, n.agency].filter(Boolean).join(", ");
-    text.push(`  ${n.isNew ? "NEW " : ""}${who}: ${n.title} (${dates})${n.link ? `\n    ${n.link}` : ""}`);
+    const how = n.commentDeadline ? howToComment(n) : null;
+    text.push(`  ${n.isNew ? "NEW " : ""}${who}: ${n.title} (${dates})${n.link ? `\n    ${n.link}` : ""}${how ? `\n    ${how}` : ""}`);
     const title = n.link ? `<a href="${esc(n.link)}">${esc(n.title)}</a>` : esc(n.title);
     const badge = n.isNew ? `<strong style="color:#c81f3f">NEW</strong> ` : "";
-    html.push(`<li>${badge}${esc(who)}: ${title} <strong>(${esc(dates)})</strong></li>`);
+    const howHtml = how
+      ? `<br><span style="font-size:13px">Comment by ${[
+          n.commentEmail && `email <a href="mailto:${esc(n.commentEmail)}">${esc(n.commentEmail)}</a>`,
+          n.commentUrl && `<a href="${esc(n.commentUrl)}">online form</a>`,
+        ].filter(Boolean).join(" or ")}</span>`
+      : "";
+    html.push(`<li>${badge}${esc(who)}: ${title} <strong>(${esc(dates)})</strong>${howHtml}</li>`);
   }
   html.push(`</ul><p style="margin:4px 0"><a href="${appUrl}/notices">All notices on the site</a></p>`);
   text.push(`  All notices: ${appUrl}/notices`);
