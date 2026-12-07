@@ -1,5 +1,6 @@
 import { createExtractor, type MeetingExtractor } from "./firecrawl";
 import { isFeedUrl, legistarTarget, readLegistar, readRss } from "./feeds";
+import { isRegisterUrl, readRegisterMeetings } from "@/lib/federal/register";
 
 /**
  * Reads a meeting page: from the agency's feed when it publishes one (free), otherwise through Firecrawl.
@@ -22,6 +23,7 @@ export function createMeetingReader(opts: { firecrawlKey?: string | null; fetch?
         }
       }
     }
+    if (isRegisterUrl(source.url)) return readRegisterMeetings(source.url, { fetch: opts.fetch });
     if (isFeedUrl(source.url)) return readRss(source.url, { fetch: opts.fetch });
     if (!firecrawl) throw new Error("FIRECRAWL_API_KEY isn't set, and this page has no feed.");
     return firecrawl(source, today);

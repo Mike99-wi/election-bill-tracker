@@ -23,7 +23,8 @@ export function legistarTarget(url: string): { client: string; bodyId: number | 
 export const isFeedUrl = (url: string) => /RSSFeed\.aspx|Feed\.ashx|\/feed\/?(?:\?.*)?$|\.(?:rss|xml)(?:\?.*)?$/i.test(url);
 
 /** Whether a page is read from a feed (free) rather than through Firecrawl. */
-export const readsFromFeed = (url: string) => Boolean(legistarTarget(url)) || isFeedUrl(url);
+export const readsFromFeed = (url: string) =>
+  Boolean(legistarTarget(url)) || isFeedUrl(url) || /^https:\/\/www\.federalregister\.gov\/api\//i.test(url);
 
 const ELECTION_ITEM = /\belect|ballot|\bvot(?:e|er|ing)|canvass|poll(?:ing|s)?\b|recount|registrar/i;
 

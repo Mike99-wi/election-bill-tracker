@@ -9,6 +9,11 @@ export type ExtractedNotice = {
   commentDeadline: string | null;
   hearingDate: string | null;
   url: string | null;
+  /** Set by sources that already give how to comment (the Federal Register). */
+  commentUrl?: string | null;
+  commentTime?: string | null;
+  /** From the Federal Register: no need to open the notice for comment details. */
+  fromRegister?: boolean;
 };
 
 export type CommentDetails = {

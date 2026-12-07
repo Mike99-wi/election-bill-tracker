@@ -3,6 +3,8 @@
  * Editable in Settings. Ethics and campaign-finance agencies are left out on purpose.
  * A {year} in an address is replaced with the current year when the page is checked.
  */
+import { FEDERAL_NOTICE_SOURCES } from "@/lib/federal/register";
+
 export type NoticeSourceSeed = { state: string; name: string; url: string };
 
 export const STARTING_NOTICE_SOURCES: NoticeSourceSeed[] = [
@@ -16,4 +18,5 @@ export const STARTING_NOTICE_SOURCES: NoticeSourceSeed[] = [
   { state: "Ohio", name: "Register of Ohio: upcoming rule hearings", url: "https://www.registerofohio.state.oh.us/hearings/hearingsSearch" },
   { state: "Iowa", name: "Rules open for comment", url: "https://rules.iowa.gov/Notice" },
   { state: "Alaska", name: "Online Public Notices", url: "https://aws.state.ak.us/OnlinePublicNotices/" },
+  ...FEDERAL_NOTICE_SOURCES.map((f) => ({ state: "Federal", ...f })),
 ];

@@ -22,7 +22,7 @@ export default async function NoticesPage({ searchParams }: { searchParams: Prom
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(now);
   const db = getDb();
   const [rows, states] = await Promise.all([
-    listNotices(db, { today, state: p.state || undefined, closed, includeHidden, type }),
+    listNotices(db, { today, state: p.state || undefined, closed, includeHidden, type, excludeState: "Federal" }),
     listNoticeStates(db),
   ]);
   const newSince = now.getTime() - NEW_DAYS * 86_400_000;

@@ -4,6 +4,7 @@ import type { DB } from "@/db/types";
 import type { CommentReader, ExtractedNotice, NoticeExtractor } from "./firecrawl";
 import { loadFilterTerms } from "@/lib/filter/match";
 import { electionTest } from "@/lib/filter/election";
+import { FEDERAL } from "@/lib/federal/register";
 export { electionTest };
 
 const DAY = 86_400_000;
@@ -52,11 +53,16 @@ export async function runNoticesCheck(deps: {
 
   const terms = await loadFilterTerms(db);
   const isElection = electionTest(terms.include);
-  const keep = (n: ExtractedNotice) => inScope(n) && isElection(n.title, n.summary, n.agency, n.noticeType);
+  // Federal sources are the election agencies themselves (the FEC included), so everything they publish is kept.
+  const federalIds = new Set(
+    (await db.select({ id: noticeSources.id }).from(noticeSources).where(eq(noticeSources.state, FEDERAL))).map((r) => r.id),
+  );
+  const keepFor = (sourceId: number) => (n: ExtractedNotice) =>
+    federalIds.has(sourceId) || (inScope(n) && isElection(n.title, n.summary, n.agency, n.noticeType));
 
   // Clear out anything saved earlier that doesn't pass today's checks.
   const saved = await db.select().from(notices);
-  const stale = saved.filter((r) => !keep({ ...r, publishedDate: null, commentDeadline: null, hearingDate: null, url: null }));
+  const stale = saved.filter((r) => !keepFor(r.sourceId)({ ...r, publishedDate: null, commentDeadline: null, hearingDate: null, url: null }));
   if (stale.length) await db.delete(notices).where(inArray(notices.id, stale.map((r) => r.id)));
 
   const summary: NoticesSummary = { checked: 0, found: 0, failed: [], remaining: 0, detailsRead: 0 };
@@ -67,19 +73,22 @@ export async function runNoticesCheck(deps: {
     }
     const source = due[i];
     try {
-      const found = (await extract(source, now())).filter(keep);
+      const found = (await extract(source, now())).filter(keepFor(source.id));
       for (const n of found) {
-        const { title, ...rest } = n;
+        const { title, fromRegister, commentUrl, commentTime, ...rest } = n;
+        // The Federal Register already says how to comment, so the notice isn't opened later.
+        const register = fromRegister ? { commentUrl: commentUrl ?? null, commentTime: commentTime ?? null, detailsCheckedAt: now() } : {};
         // A list page often leaves dates out that the notice itself gave us; don't wipe them.
         const fields = {
           ...rest,
           commentDeadline: rest.commentDeadline ?? sql`${notices.commentDeadline}`,
           hearingDate: rest.hearingDate ?? sql`${notices.hearingDate}`,
+          ...register,
           updatedAt: now(),
         };
         await db
           .insert(notices)
-          .values({ sourceId: source.id, title, ...rest, updatedAt: now(), firstSeenAt: now() })
+          .values({ sourceId: source.id, title, ...rest, ...register, updatedAt: now(), firstSeenAt: now() })
           .onConflictDoUpdate({ target: [notices.sourceId, notices.title], set: fields });
       }
       await db

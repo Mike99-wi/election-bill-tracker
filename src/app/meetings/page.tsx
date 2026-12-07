@@ -15,7 +15,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
   const past = p.past === "1";
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
   const db = getDb();
-  const [rows, states] = await Promise.all([listMeetings(db, { today, state: p.state || undefined, past }), listMeetingStates(db)]);
+  const [rows, states] = await Promise.all([listMeetings(db, { today, state: p.state || undefined, past, excludeState: "Federal" }), listMeetingStates(db)]);
   const byDay = new Map<string, typeof rows>();
   for (const r of rows) byDay.set(r.date, [...(byDay.get(r.date) ?? []), r]);
 

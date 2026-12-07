@@ -1,10 +1,10 @@
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
-import { and, asc, eq, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, ne, sql, type SQL } from "drizzle-orm";
 import { noticeSources, notices } from "@/db/schema";
 import type { DB } from "@/db/types";
 import { noticeCategory, type NoticeCategory } from "./present";
 
-export type NoticeFilters = { today: string; state?: string; closed?: boolean; includeHidden?: boolean; type?: NoticeCategory };
+export type NoticeFilters = { today: string; state?: string; closed?: boolean; includeHidden?: boolean; type?: NoticeCategory; /** Leave out federal agencies (they have their own page). */ excludeState?: string };
 
 /** Notices with no dates count as open for this long after they first appear. */
 const UNDATED_OPEN_DAYS = 60;
@@ -20,6 +20,7 @@ export async function listNotices(db: DB, f: NoticeFilters) {
     and ${notices.firstSeenAt} >= (${today}::date - ${UNDATED_OPEN_DAYS}::int)), false)`;
   const conds: SQL[] = [f.closed ? sql`not ${open}` : open];
   if (f.state) conds.push(eq(noticeSources.state, f.state));
+  if (f.excludeState) conds.push(ne(noticeSources.state, f.excludeState));
   if (!f.includeHidden) conds.push(eq(notices.hidden, false));
   const next = sql`least(case when ${notices.hearingDate} >= ${today} then ${notices.hearingDate} end,
     case when ${notices.commentDeadline} >= ${today} then ${notices.commentDeadline} end)`;
@@ -36,7 +37,7 @@ export async function listNotices(db: DB, f: NoticeFilters) {
 }
 
 export async function listNoticeStates(db: DB): Promise<string[]> {
-  const rows = await db.selectDistinct({ s: noticeSources.state }).from(noticeSources).orderBy(asc(noticeSources.state));
+  const rows = await db.selectDistinct({ s: noticeSources.state }).from(noticeSources).where(ne(noticeSources.state, "Federal")).orderBy(asc(noticeSources.state));
   return rows.map((r) => r.s);
 }
 

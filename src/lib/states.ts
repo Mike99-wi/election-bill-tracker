@@ -9,7 +9,7 @@ export const STATE_CODES: Record<string, string> = {
   "South Carolina": "SC", "South Dakota": "SD", Tennessee: "TN", Texas: "TX", Utah: "UT", Vermont: "VT",
   Virginia: "VA", Washington: "WA", "West Virginia": "WV", Wisconsin: "WI", Wyoming: "WY",
 };
-export const stateCode = (name: string) => STATE_CODES[name] ?? name.slice(0, 2).toUpperCase();
+export const stateCode = (name: string) => (name === "Federal" ? "US" : STATE_CODES[name] ?? name.slice(0, 2).toUpperCase());
 
 const NAMES_BY_CODE: Record<string, string> = Object.fromEntries(Object.entries(STATE_CODES).map(([n, c]) => [c, n]));
 /** "OH" -> "Ohio". Unknown codes come back unchanged. */

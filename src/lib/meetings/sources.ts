@@ -2,6 +2,8 @@
  * Starting list of meeting pages to check (27), chosen with the team on 2026-11-29. Editable in Settings.
  * RSS feeds and Legistar boards are read directly (no Firecrawl credits); other pages go through Firecrawl.
  */
+import { FEDERAL_MEETING_SOURCES } from "@/lib/federal/register";
+
 export type SourceKind = "election" | "certification" | "general";
 /** backupUrl: an official second source read only when the main one fails. */
 export type SourceSeed = { state: string; name: string; url: string; kind: SourceKind; backupUrl?: string };
@@ -42,5 +44,7 @@ export const STARTING_SOURCES: SourceSeed[] = [
   { state: "Ohio", name: "Cuyahoga County Board of Elections", url: "https://boe.cuyahogacounty.gov/", kind: "election" },
   { state: "Ohio", name: "Hamilton County Board of Elections", url: "https://votehamiltoncountyohio.gov/category/board-meeting-notices/feed/", kind: "election" },
   // Iowa
+  // Federal (Federal Register and committee pages; see src/lib/federal/register.ts)
+  ...FEDERAL_MEETING_SOURCES.map((f) => ({ state: "Federal", name: f.name, url: f.url, kind: f.kind, ...(f.backupUrl ? { backupUrl: f.backupUrl } : {}) })),
   { state: "Iowa", name: "Polk County Board of Supervisors", url: "https://www.polkcountyiowa.gov/board-of-supervisors/meeting-agenda-and-minutes/", kind: "general" },
 ];

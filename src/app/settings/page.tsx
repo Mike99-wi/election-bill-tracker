@@ -191,6 +191,7 @@ export default async function SettingsPage() {
           <ResultForm action={addSourceAction} button="Add meeting page" className="mt-4 max-w-4xl">
             <select name="state" required aria-label="State" className={input} defaultValue="">
               <option value="" disabled>State</option>
+              <option value="Federal">Federal</option>
               {JURISDICTIONS.map((j) => <option key={j} value={j}>{j}</option>)}
             </select>
             <input name="name" required placeholder="Board name" aria-label="Board name" className={input} />
@@ -251,6 +252,7 @@ export default async function SettingsPage() {
           <ResultForm action={addNoticeSourceAction} button="Add notice page" className="mt-4 max-w-4xl">
             <select name="state" required aria-label="State" className={input} defaultValue="">
               <option value="" disabled>State</option>
+              <option value="Federal">Federal</option>
               {JURISDICTIONS.map((j) => <option key={j} value={j}>{j}</option>)}
             </select>
             <input name="name" required placeholder="Page name" aria-label="Page name" className={input} />

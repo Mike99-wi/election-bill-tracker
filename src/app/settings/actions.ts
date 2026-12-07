@@ -14,7 +14,8 @@ import { createClient } from "@/lib/openstates/client";
 import { JURISDICTIONS } from "@/lib/openstates/jurisdictions";
 import { addSource, setSourceBackup, setSourceActive, removeSource, addNoticeSource, setNoticeSourceActive, removeNoticeSource, addBillPage, setBillPageActive, removeBillPage } from "@/lib/settings/sources";
 import { runBackups } from "@/lib/backup/run";
-import { createNoticeExtractor, createCommentReader } from "@/lib/notices/firecrawl";
+import { createCommentReader } from "@/lib/notices/firecrawl";
+import { createNoticeReader } from "@/lib/notices/reader";
 import { runNoticesCheck } from "@/lib/notices/run";
 import { sendTestDigest } from "@/lib/digest/run";
 import { createMeetingReader } from "@/lib/meetings/reader";
@@ -185,12 +186,11 @@ export async function removeNoticeSourceAction(fd: FormData) {
 export async function checkNoticesNowAction(_: ActionState, fd: FormData): Promise<ActionState> {
   await requireAdmin();
   const apiKey = process.env.FIRECRAWL_API_KEY;
-  if (!apiKey) return fail(new Error("FIRECRAWL_API_KEY isn't set in Vercel."));
   const id = Number(fd.get("id"));
   const s = await runNoticesCheck({
     db: getDb(),
-    extract: createNoticeExtractor({ apiKey }),
-    readDetails: createCommentReader({ apiKey }),
+    extract: createNoticeReader({ firecrawlKey: apiKey }),
+    readDetails: apiKey ? createCommentReader({ apiKey }) : undefined,
     ...(id ? { sourceIds: [id], force: true } : {}),
   });
   revalidatePath("/notices");

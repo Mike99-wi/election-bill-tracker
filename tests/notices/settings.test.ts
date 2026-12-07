@@ -18,6 +18,6 @@ describe("notice pages", () => {
     const db = await createTestDb();
     expect(await seedNoticeSourcesIfEmpty(db)).toBe(true);
     expect(await seedNoticeSourcesIfEmpty(db)).toBe(false);
-    expect((await db.select().from(noticeSources)).length).toBe(10);
+    expect((await db.select().from(noticeSources)).length).toBe(13);
   });
 });
