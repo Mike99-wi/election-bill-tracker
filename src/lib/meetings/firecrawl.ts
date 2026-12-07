@@ -43,8 +43,8 @@ const SCHEMA = {
           electionItems: { type: ["string", "null"] },
           entryType: {
             type: "string",
-            enum: ["meeting", "training", "deadline", "other"],
-            description: "meeting: a gathering of the board or a public body (regular, special or emergency meeting, hearing, canvass, recount, certification). training: a poll worker or election official training. deadline: a registration, ballot, filing or other election deadline. other: notes, reminders, office hours, closures, holidays, election days themselves.",
+            enum: ["meeting", "other"],
+            description: "meeting: a public meeting of the board or a public body (regular, special or emergency meeting, hearing, canvass, recount, certification). other: anything else, including trainings, deadlines, notes, reminders, office hours, closures, holidays and election days.",
           },
         },
         required: ["title", "date"],
@@ -60,9 +60,8 @@ function prompt(source: { name: string; kind: SourceKind }, today: string): stri
     `List every meeting on the page dated from 30 days before today onward, including special, emergency, canvass and recount meetings. ` +
     `For each give: title, date as YYYY-MM-DD, start time, location, a link to the agenda or notice (agendaUrl), and a link to the meeting's own page (detailUrl). ` +
     `Use null for anything not shown. Do not invent meetings or dates. Ignore cancelled meetings unless the cancellation is the notice. ` +
-    `Calendars often mix entry types. Include meetings, trainings (poll worker or election official) and election deadlines ` +
-    `(registration, mail ballot, filing and similar), and set entryType for each. Mark notes, reminders, office hours, closures, ` +
-    `holidays and election days themselves as "other".`;
+    `List only public meetings. Calendars often mix in trainings, deadlines, notes, reminders, office hours, closures, holidays ` +
+    `and election days; leave those out, or set entryType "other" if unsure. Only list a meeting whose date is written on this page.`;
   if (source.kind !== "general") return base + ` Leave electionItems null.`;
   return (
     base +
@@ -83,6 +82,24 @@ function cleanUrl(value: unknown, base: string): string | null {
   }
 }
 
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+
+/** Whether a YYYY-MM-DD date is written on the page in a usual form (December 10, Dec. 10, 12/10, 2026-12-10, 10 December). */
+export function dateShownOnPage(date: string, text: string): boolean {
+  const [y, mo, d] = date.split("-").map(Number);
+  const t = text.toLowerCase().replace(/\s+/g, " ");
+  const name = MONTHS[mo - 1];
+  const month = `(?:${name}|${name.slice(0, 3)}\\.?${name === "september" ? "|sept\\.?" : ""})`;
+  const day = `0?${d}(?:st|nd|rd|th)?`;
+  const patterns = [
+    `\\b${month},? ${day}\\b`,
+    `\\b${day} ${month}\\b`,
+    `(?<!\\d)0?${mo}[/.-]0?${d}(?:[/.-](?:${y}|${String(y).slice(2)}))?(?!\\d)`,
+    `\\b${y}-0?${mo}-0?${d}\\b`,
+  ];
+  return patterns.some((p) => new RegExp(p).test(t));
+}
+
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
 
 export function createExtractor(opts: { apiKey: string; fetch?: typeof fetch }): MeetingExtractor {
@@ -94,21 +111,25 @@ export function createExtractor(opts: { apiKey: string; fetch?: typeof fetch }):
       headers: { Authorization: `Bearer ${opts.apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         url: source.url,
-        formats: [{ type: "json", schema: SCHEMA, prompt: prompt(source, day) }],
+        formats: [{ type: "json", schema: SCHEMA, prompt: prompt(source, day) }, "markdown"],
         onlyMainContent: false,
         maxAge: 86_400_000, // reuse a copy up to a day old
+        waitFor: 3000, // let script-built calendars fill in
         timeout: 60_000,
       }),
     });
     if (!res.ok) throw new FirecrawlError(`Firecrawl ${res.status}: ${(await res.text()).slice(0, 200)}`, res.status);
-    const body = (await res.json()) as { success?: boolean; data?: { json?: { meetings?: unknown[] } } };
+    const body = (await res.json()) as { success?: boolean; data?: { json?: { meetings?: unknown[] }; markdown?: string } };
+    const pageText = body.data?.markdown;
     const raw = body.data?.json?.meetings ?? [];
     const out: ExtractedMeeting[] = [];
     for (const r of raw as Record<string, unknown>[]) {
       const title = str(r.title);
       const date = str(r.date);
       if (!title || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) continue;
-      const entryType = r.entryType === "meeting" || r.entryType === "training" || r.entryType === "deadline" ? r.entryType : r.entryType === "other" ? null : undefined;
+      // An entry whose date isn't written anywhere on the page was made up (e.g. from a page that lists no meetings).
+      if (typeof pageText === "string" && !dateShownOnPage(date, pageText)) continue;
+      const entryType = r.entryType === "meeting" ? "meeting" : r.entryType === "other" ? null : undefined;
       if (entryType === null) continue;
       out.push({
         title,

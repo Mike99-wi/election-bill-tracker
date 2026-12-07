@@ -65,17 +65,41 @@ describe("firecrawl meeting extraction", () => {
 });
 
 describe("entry type", () => {
-  it("keeps meetings, trainings and deadlines and drops entries Firecrawl marks other", async () => {
+  it("drops entries Firecrawl marks other", async () => {
     const { createExtractor } = await import("@/lib/meetings/firecrawl");
     const fetch = async () =>
       new Response(JSON.stringify({ success: true, data: { json: { meetings: [
         { title: "Regular Meeting", date: "2026-12-08", entryType: "meeting" },
         { title: "Holiday hours", date: "2026-12-09", entryType: "other" },
-        { title: "Poll worker class", date: "2026-12-10", entryType: "training" },
+        { title: "Poll worker class", date: "2026-12-10", entryType: "other" },
         { title: "Special Meeting", date: "2026-12-11" },
       ] } } }));
     const extract = createExtractor({ apiKey: "k", fetch: fetch as typeof globalThis.fetch });
     const out = await extract({ name: "Bucks County Board of Elections", url: "https://example.gov", kind: "election" }, new Date("2026-12-01T00:00:00Z"));
-    expect(out.map((o) => [o.title, o.entryType])).toEqual([["Regular Meeting", "meeting"], ["Poll worker class", "training"], ["Special Meeting", undefined]]);
+    expect(out.map((o) => [o.title, o.entryType])).toEqual([["Regular Meeting", "meeting"], ["Special Meeting", undefined]]);
+  });
+});
+
+describe("dateShownOnPage", () => {
+  it("finds dates in the usual forms", async () => {
+    const { dateShownOnPage } = await import("@/lib/meetings/firecrawl");
+    expect(dateShownOnPage("2026-12-10", "Board meeting Thursday, December 10, 2026 at 10am")).toBe(true);
+    expect(dateShownOnPage("2026-12-10", "Dec. 10 — Special meeting")).toBe(true);
+    expect(dateShownOnPage("2026-12-08", "12/08/2026 Regular Meeting")).toBe(true);
+    expect(dateShownOnPage("2026-09-03", "Sept. 3rd meeting")).toBe(true);
+    expect(dateShownOnPage("2026-12-01", "December 18, 2026")).toBe(false);
+    expect(dateShownOnPage("2026-12-10", "For upcoming Board of Elections meetings, see our website calendar.")).toBe(false);
+  });
+
+  it("drops entries whose date isn't on the page", async () => {
+    const { createExtractor } = await import("@/lib/meetings/firecrawl");
+    const fetch = async () =>
+      new Response(JSON.stringify({ success: true, data: {
+        markdown: "Regular Meeting - December 8, 2026",
+        json: { meetings: [{ title: "Regular Meeting", date: "2026-12-08" }, { title: "Board of Elections Meeting", date: "2026-12-15" }] },
+      } }));
+    const out = await createExtractor({ apiKey: "k", fetch: fetch as typeof globalThis.fetch })(
+      { name: "Montgomery County Election Board", url: "https://example.gov", kind: "election" }, new Date("2026-12-01T00:00:00Z"));
+    expect(out.map((o) => o.title)).toEqual(["Regular Meeting"]);
   });
 });

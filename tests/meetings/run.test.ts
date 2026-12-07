@@ -127,7 +127,7 @@ describe("runMeetingsCheck", () => {
 
 
 describe("calendar entry types", () => {
-  it("keeps meetings, trainings and deadlines, labelled, and drops notes, closures and election days", async () => {
+  it("keeps only public meetings: drops trainings, deadlines, notes, closures and election days", async () => {
     const db = await createTestDb();
     const [s] = await addSources(db, 1);
     const extract: MeetingExtractor = async () => [
@@ -140,20 +140,18 @@ describe("calendar entry types", () => {
       m("Poll Worker Training", "2026-12-16"),
       m("Holiday", "2026-12-17", { entryType: undefined }),
       m("Logic and accuracy demonstration", "2026-12-18", { entryType: "meeting" }),
+      m("Board Meeting", "2026-12-19", { entryType: "deadline" }),
     ];
     await runMeetingsCheck({ db, extract, now: () => NOW });
     const rows = await db.select().from(meetings).where(eq(meetings.sourceId, s.id)).orderBy(meetings.date);
     expect(rows.map((r) => [r.title, r.entryType])).toEqual([
       ["Board of Elections Meeting", "meeting"],
       ["Pre-canvass of mail-in ballots", "meeting"],
-      ["Last Day to Register to Vote", "deadline"],
-      ["Mail-in Ballot Application Deadline", "deadline"],
-      ["Poll Worker Training", "training"],
       ["Logic and accuracy demonstration", "meeting"],
     ]);
   });
 
-  it("clears notes saved before this check existed", async () => {
+  it("clears trainings, deadlines and notes saved earlier", async () => {
     const db = await createTestDb();
     const [s] = await addSources(db, 1, () => NOW);
     await db.insert(meetings).values([
@@ -162,6 +160,20 @@ describe("calendar entry types", () => {
       { sourceId: s.id, title: "Special Meeting", date: "2026-12-12" },
     ]);
     await runMeetingsCheck({ db, extract: async () => [], now: () => NOW });
-    expect((await db.select().from(meetings).orderBy(meetings.date)).map((r) => r.title)).toEqual(["Voter Registration Deadline", "Special Meeting"]);
+    expect((await db.select().from(meetings).orderBy(meetings.date)).map((r) => r.title)).toEqual(["Special Meeting"]);
+  });
+});
+
+describe("entries a page stops showing", () => {
+  it("removes upcoming entries no longer on the page, keeps past ones", async () => {
+    const db = await createTestDb();
+    const [s] = await addSources(db, 1);
+    await db.insert(meetings).values([
+      { sourceId: s.id, title: "Board of Elections Meeting", date: "2026-12-15" },
+      { sourceId: s.id, title: "Regular Meeting", date: "2026-11-20" },
+      { sourceId: s.id, title: "Special Meeting", date: "2026-12-20" },
+    ]);
+    await runMeetingsCheck({ db, extract: async () => [m("Special Meeting", "2026-12-20")], now: () => NOW });
+    expect((await db.select().from(meetings).orderBy(meetings.date)).map((r) => r.title)).toEqual(["Regular Meeting", "Special Meeting"]);
   });
 });

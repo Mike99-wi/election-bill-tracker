@@ -52,7 +52,7 @@ describe("buildDigest meetings section", () => {
   ];
   it("lists upcoming meetings by date after the bills", () => {
     const d = buildDigest({ bills: [b("x", "Ohio")], lastIngestAt: null, appUrl: APP, meetings });
-    expect(d.text.indexOf("Upcoming meetings")).toBeGreaterThan(d.text.indexOf("HB 1"));
+    expect(d.text.indexOf("Upcoming public meetings")).toBeGreaterThan(d.text.indexOf("HB 1"));
     expect(d.text).toContain("Tue, Dec 8 · 9:00 AM · North Carolina · State Board of Elections: State Board Meeting");
     expect(d.text).toContain("Tue, Dec 15 · Ohio · Cuyahoga County Board of Elections: Board Meeting");
     expect(d.html).toContain('href="https://ncsbe.gov/m"');
@@ -61,7 +61,7 @@ describe("buildDigest meetings section", () => {
   it("still sends meetings in a week with no new bills", () => {
     const d = buildDigest({ bills: [], lastIngestAt: null, appUrl: APP, meetings });
     expect(d.text).toContain("No new election bills were found this week.");
-    expect(d.text).toContain("Upcoming meetings");
+    expect(d.text).toContain("Upcoming public meetings");
   });
   it("labels trainings and deadlines", () => {
     const d = buildDigest({ bills: [], lastIngestAt: null, appUrl: APP, meetings: [{ ...meetings[0], title: "Mail ballot deadline", entryType: "deadline" }] });
@@ -69,7 +69,7 @@ describe("buildDigest meetings section", () => {
   });
 
   it("omits the section when there are no meetings", () => {
-    expect(buildDigest({ bills: [], lastIngestAt: null, appUrl: APP, meetings: [] }).text).not.toContain("Upcoming meetings");
+    expect(buildDigest({ bills: [], lastIngestAt: null, appUrl: APP, meetings: [] }).text).not.toContain("Upcoming public meetings");
   });
 });
 

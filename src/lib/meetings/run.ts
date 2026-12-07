@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { meetingSources, meetings } from "@/db/schema";
 import type { DB } from "@/db/types";
 import type { MeetingExtractor, EntryType } from "./firecrawl";
@@ -11,7 +11,7 @@ const RECHECK_AFTER_MS = 6.5 * DAY;
 const KEEP_PAST_DAYS = 30;
 /** Placeholder older checks saved when a county board's agenda wasn't visible; it isn't evidence of election items. */
 const LEGACY_PLACEHOLDER = /agenda not shown;? check for election items\.?/i;
-/** Calendar entries to leave out: notes, reminders, closures, holidays and election days themselves. */
+/** Calendar entries that aren't meetings: notes, reminders, closures, holidays and election days themselves. */
 const NOT_KEPT =
   /\b(notes?|reminder|office (?:closed|hours)|closed|closure|holiday|observed|polls? (?:open|close)|election day)\b|^\s*(?:(?:general|primary|municipal|special|presidential)\s+)+(?:election|primary)\s*$/i;
 const MEETING_WORDS = /\b(meeting|hearing|canvass|recount|session|board|commission|certif\w*|computation|adjudication)\b/i;
@@ -19,12 +19,12 @@ const TRAINING_WORDS = /\b(training|class|workshop|webinar)\b/i;
 const DEADLINE_WORDS = /\b(deadline|last day|due|must be (?:received|postmarked|filed))\b/i;
 
 /** What a calendar entry is, from Firecrawl's answer or its title; null for entries the site doesn't keep. */
+/** The Public Meeting Calendar keeps only public meetings; trainings, deadlines and notes are left out. */
 export function entryTypeOf(title: string, given?: EntryType): EntryType | null {
-  if (given) return given;
+  if (given && given !== "meeting") return null;
   if (MEETING_WORDS.test(title)) return "meeting";
-  if (TRAINING_WORDS.test(title)) return "training";
-  if (DEADLINE_WORDS.test(title)) return "deadline";
-  return NOT_KEPT.test(title) ? null : "meeting";
+  if (TRAINING_WORDS.test(title) || DEADLINE_WORDS.test(title) || NOT_KEPT.test(title)) return null;
+  return "meeting";
 }
 
 const DEFAULT_BUDGET_MS = Number(process.env.MEETINGS_BUDGET_MS) || 220_000;
@@ -102,6 +102,15 @@ export async function runMeetingsCheck(deps: {
           .values({ sourceId: source.id, title: m.title, date: m.date, ...fields, firstSeenAt: now() })
           .onConflictDoUpdate({ target: [meetings.sourceId, meetings.date, meetings.title], set: fields });
       }
+      // Upcoming entries the page no longer shows were cancelled, moved or never real: take them off.
+      const todayDay = today.toISOString().slice(0, 10);
+      const current = new Set(found.map((m) => `${m.date}|${m.title}`));
+      const upcoming = await db
+        .select({ id: meetings.id, date: meetings.date, title: meetings.title })
+        .from(meetings)
+        .where(and(eq(meetings.sourceId, source.id), gte(meetings.date, todayDay)));
+      const gone = upcoming.filter((r) => !current.has(`${r.date}|${r.title}`)).map((r) => r.id);
+      if (gone.length) await db.delete(meetings).where(inArray(meetings.id, gone));
       await db
         .update(meetingSources)
         .set({ lastCheckedAt: now(), lastError: null, lastFound: found.length })

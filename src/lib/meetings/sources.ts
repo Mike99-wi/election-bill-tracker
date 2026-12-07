@@ -14,7 +14,7 @@ export const STARTING_SOURCES: SourceSeed[] = [
   { state: "Pennsylvania", name: "Election Law Advisory Board", url: "https://jsg.legis.state.pa.us/act12.cfm", kind: "election" },
   { state: "Pennsylvania", name: "Philadelphia City Commissioners", url: "https://vote.phila.gov/resources-data/commissioner-meetings/commissioner-meetings/", kind: "election" },
   { state: "Pennsylvania", name: "Allegheny County Board of Elections", url: "https://www.alleghenycounty.us/Government/Elections/Board-of-Elections", kind: "election" },
-  { state: "Pennsylvania", name: "Montgomery County Election Board", url: "https://www.montgomerycountypa.gov/your-government/administration/boards-commissions/board-elections", kind: "election" },
+  { state: "Pennsylvania", name: "Montgomery County Election Board", url: "https://www.montgomerycountypa.gov/events?department=27&page=0&category=40", kind: "election" },
   { state: "Pennsylvania", name: "Bucks County Board of Elections", url: "https://www.buckscounty.gov/calendar.aspx?CID=49", kind: "election" },
   // Texas
   { state: "Texas", name: "Dallas County Elections Commission", url: "https://www.dallascountyvotes.org/category/news-announcements/ec/", kind: "election" },

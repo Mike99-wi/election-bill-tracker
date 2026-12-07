@@ -9,8 +9,8 @@ const meetingDay = (d: string) =>
 
 function meetingsSection(meetings: DigestMeeting[], appUrl: string) {
   if (meetings.length === 0) return { text: [] as string[], html: [] as string[] };
-  const text = ["", "Upcoming meetings, trainings and deadlines (next 14 days)"];
-  const html = [`<h3 style="margin:24px 0 4px">Upcoming meetings, trainings and deadlines (next 14 days)</h3><ul style="margin:0;padding-left:18px">`];
+  const text = ["", "Upcoming public meetings (next 14 days)"];
+  const html = [`<h3 style="margin:24px 0 4px">Upcoming public meetings (next 14 days)</h3><ul style="margin:0;padding-left:18px">`];
   for (const m of meetings) {
     const head = [meetingDay(m.date), m.time, m.state].filter(Boolean).join(" · ");
     text.push(`  ${head} · ${typePrefix(m.entryType)}${m.sourceName}: ${m.title}${m.link ? `\n    ${m.link}` : ""}`);
