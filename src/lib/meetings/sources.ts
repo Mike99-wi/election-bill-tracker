@@ -1,4 +1,7 @@
-/** Starting list of meeting pages to check (27), chosen with the team on 2026-11-29. Editable in Settings. */
+/**
+ * Starting list of meeting pages to check (27), chosen with the team on 2026-11-29. Editable in Settings.
+ * RSS feeds and Legistar boards are read directly (no Firecrawl credits); other pages go through Firecrawl.
+ */
 export type SourceKind = "election" | "certification" | "general";
 export type SourceSeed = { state: string; name: string; url: string; kind: SourceKind };
 
@@ -15,10 +18,10 @@ export const STARTING_SOURCES: SourceSeed[] = [
   { state: "Pennsylvania", name: "Philadelphia City Commissioners", url: "https://vote.phila.gov/resources-data/commissioner-meetings/commissioner-meetings/", kind: "election" },
   { state: "Pennsylvania", name: "Allegheny County Board of Elections", url: "https://www.alleghenycounty.us/Government/Elections/Board-of-Elections", kind: "election" },
   { state: "Pennsylvania", name: "Montgomery County Election Board", url: "https://www.montgomerycountypa.gov/events?department=27&page=0&category=40", kind: "election" },
-  { state: "Pennsylvania", name: "Bucks County Board of Elections", url: "https://www.buckscounty.gov/calendar.aspx?CID=49", kind: "election" },
+  { state: "Pennsylvania", name: "Bucks County Board of Elections", url: "https://www.buckscounty.gov/RSSFeed.aspx?ModID=58&CID=Board-of-Elections-Meetings-and-Events-49", kind: "election" },
   // Texas
-  { state: "Texas", name: "Dallas County Elections Commission", url: "https://www.dallascountyvotes.org/category/news-announcements/ec/", kind: "election" },
-  { state: "Texas", name: "Bexar County Election Commission & Elections Board", url: "https://www.bexar.org/AgendaCenter/Elections-Board-and-Canvass-Agendas-3", kind: "election" },
+  { state: "Texas", name: "Dallas County Elections Commission", url: "https://www.dallascountyvotes.org/category/news-announcements/ec/feed/", kind: "election" },
+  { state: "Texas", name: "Bexar County Election Commission & Elections Board", url: "https://www.bexar.org/RSSFeed.aspx?ModID=65&CID=Elections-Board-and-Canvass-Agendas-3", kind: "election" },
   { state: "Texas", name: "Tarrant County Elections Commission", url: "https://www.tarrantcountytx.gov/en/commissioners-court/boards---commissions/tarrant-county-elections-commission.html", kind: "election" },
   { state: "Texas", name: "Harris County Commissioners Court", url: "https://agenda.harriscountytx.gov/", kind: "general" },
   // North Carolina
@@ -36,7 +39,7 @@ export const STARTING_SOURCES: SourceSeed[] = [
   { state: "Ohio", name: "Ohio Ballot Board", url: "https://www.ohiosos.gov/office/duties-and-responsibilities/ohio-ballot-board/currently-circulating-petitions", kind: "certification" },
   { state: "Ohio", name: "Franklin County Board of Elections", url: "https://vote.franklincountyohio.gov/about/calendar", kind: "election" },
   { state: "Ohio", name: "Cuyahoga County Board of Elections", url: "https://boe.cuyahogacounty.gov/", kind: "election" },
-  { state: "Ohio", name: "Hamilton County Board of Elections", url: "https://votehamiltoncountyohio.gov/category/board-meeting-notices/", kind: "election" },
+  { state: "Ohio", name: "Hamilton County Board of Elections", url: "https://votehamiltoncountyohio.gov/category/board-meeting-notices/feed/", kind: "election" },
   // Iowa
   { state: "Iowa", name: "Polk County Board of Supervisors", url: "https://www.polkcountyiowa.gov/board-of-supervisors/meeting-agenda-and-minutes/", kind: "general" },
 ];

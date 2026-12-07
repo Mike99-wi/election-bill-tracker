@@ -3,6 +3,7 @@ import { getDb } from "@/db/client";
 import { filterTerms, ingestRuns, digestRecipients, meetingSources, noticeSources, billPages, backupChecks } from "@/db/schema";
 import { TARGET_STATES, pageUrl } from "@/lib/backup/pages";
 import { statesNeedingWebsiteBackup } from "@/lib/backup/website";
+import { readsFromFeed } from "@/lib/meetings/feeds";
 import { JURISDICTIONS } from "@/lib/openstates/jurisdictions";
 import { requireAdmin } from "@/lib/admin/require";
 import { isMailConfigured } from "@/lib/mail/send";
@@ -152,6 +153,7 @@ export default async function SettingsPage() {
                   <td className="py-2 pr-3">
                     <span className="block text-xs text-slate">{s.state}</span>
                     <a href={s.url} target="_blank" rel="noreferrer" className="hover:underline">{s.name}</a>
+                    {readsFromFeed(s.url) && <span className="ml-2 rounded border border-rule px-1 text-xs text-slate" title="Read from the agency's feed, not through Firecrawl">Feed, no credits</span>}
                   </td>
                   <td className="pr-3">{{ election: "Election board", certification: "Canvass / ballot", general: "County board" }[s.kind]}</td>
                   <td className="pr-3">{s.lastCheckedAt ? fmt(s.lastCheckedAt) : "Not yet"}</td>

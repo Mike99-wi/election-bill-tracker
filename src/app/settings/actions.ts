@@ -17,7 +17,7 @@ import { runBackups } from "@/lib/backup/run";
 import { createNoticeExtractor, createCommentReader } from "@/lib/notices/firecrawl";
 import { runNoticesCheck } from "@/lib/notices/run";
 import { sendTestDigest } from "@/lib/digest/run";
-import { createExtractor } from "@/lib/meetings/firecrawl";
+import { createMeetingReader } from "@/lib/meetings/reader";
 import { runMeetingsCheck } from "@/lib/meetings/run";
 import type { SourceKind } from "@/lib/meetings/sources";
 
@@ -126,12 +126,10 @@ export async function removeSourceAction(fd: FormData) {
 
 export async function checkMeetingsNowAction(_: ActionState, fd: FormData): Promise<ActionState> {
   await requireAdmin();
-  const apiKey = process.env.FIRECRAWL_API_KEY;
-  if (!apiKey) return fail(new Error("FIRECRAWL_API_KEY isn't set in Vercel."));
   const id = Number(fd.get("id"));
   const s = await runMeetingsCheck({
     db: getDb(),
-    extract: createExtractor({ apiKey }),
+    extract: createMeetingReader({ firecrawlKey: process.env.FIRECRAWL_API_KEY }),
     ...(id ? { sourceIds: [id], force: true } : {}),
   });
   revalidatePath("/meetings");

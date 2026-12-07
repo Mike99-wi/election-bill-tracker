@@ -21,11 +21,9 @@ describe("digest cron route", () => {
 
 import { GET as meetingsCron } from "@/app/api/cron/meetings/route";
 describe("meetings cron route", () => {
-  it("rejects missing secret and skips without a Firecrawl key", async () => {
+  // Without a Firecrawl key the route still runs, since feeds and Legistar boards don't need one (see tests/meetings/feeds.test.ts).
+  it("rejects a missing secret", async () => {
     process.env.CRON_SECRET = "s3cret";
     expect((await meetingsCron(new Request("http://x/api/cron/meetings"))).status).toBe(401);
-    delete process.env.FIRECRAWL_API_KEY;
-    const res = await meetingsCron(new Request("http://x/api/cron/meetings", { headers: { authorization: "Bearer s3cret" } }));
-    expect(await res.json()).toEqual({ skipped: "FIRECRAWL_API_KEY is not set" });
   });
 });

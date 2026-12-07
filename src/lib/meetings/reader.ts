@@ -1,0 +1,24 @@
+import { createExtractor, type MeetingExtractor } from "./firecrawl";
+import { isFeedUrl, legistarTarget, readLegistar, readRss } from "./feeds";
+
+/**
+ * Reads a meeting page: from the agency's feed when it publishes one (free), otherwise through Firecrawl.
+ * A Legistar board whose web API is down falls back to reading its calendar page through Firecrawl.
+ */
+export function createMeetingReader(opts: { firecrawlKey?: string | null; fetch?: typeof fetch }): MeetingExtractor {
+  const firecrawl = opts.firecrawlKey ? createExtractor({ apiKey: opts.firecrawlKey, fetch: opts.fetch }) : null;
+  return async (source, today) => {
+    const legistar = legistarTarget(source.url);
+    if (legistar) {
+      try {
+        return await readLegistar(legistar, today, { fetch: opts.fetch, agendaItems: source.kind === "general" });
+      } catch (e) {
+        if (!firecrawl) throw e;
+        return firecrawl(source, today);
+      }
+    }
+    if (isFeedUrl(source.url)) return readRss(source.url, { fetch: opts.fetch });
+    if (!firecrawl) throw new Error("FIRECRAWL_API_KEY isn't set, and this page has no feed.");
+    return firecrawl(source, today);
+  };
+}
