@@ -13,8 +13,13 @@ export function createMeetingReader(opts: { firecrawlKey?: string | null; fetch?
       try {
         return await readLegistar(legistar, today, { fetch: opts.fetch, agendaItems: source.kind === "general" });
       } catch (e) {
-        if (!firecrawl) throw e;
-        return firecrawl(source, today);
+        const down = `Legistar's data feed isn't working right now (${(e as Error).message}); it's a problem on Legistar's end and will be retried tomorrow.`;
+        if (!firecrawl) throw new Error(down);
+        try {
+          return await firecrawl(source, today);
+        } catch (e2) {
+          throw new Error(`${down} Reading the calendar page instead also failed: ${(e2 as Error).message}`);
+        }
       }
     }
     if (isFeedUrl(source.url)) return readRss(source.url, { fetch: opts.fetch });

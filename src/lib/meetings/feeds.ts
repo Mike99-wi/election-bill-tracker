@@ -45,7 +45,10 @@ export async function readLegistar(
     .join(" and ");
   const base = `https://webapi.legistar.com/v1/${target.client}`;
   const res = await doFetch(`${base}/events?$filter=${encodeURIComponent(filter)}&$orderby=EventDate`);
-  if (!res.ok) throw new Error(`Legistar ${res.status}`);
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(/SQL Server|timed out/i.test(body) ? `Legistar ${res.status}: its database timed out` : `Legistar ${res.status}`);
+  }
   const events = (await res.json()) as LegistarEvent[];
   if (!Array.isArray(events)) throw new Error("Legistar returned something unexpected");
   const soon = new Date(today.getTime() + 60 * DAY).toISOString().slice(0, 10);

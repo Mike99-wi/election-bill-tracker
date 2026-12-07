@@ -109,6 +109,16 @@ describe("createMeetingReader", () => {
     expect(calls.at(-1)).toContain("api.firecrawl.dev");
   });
 
+  it("says Legistar is down when both the feed and the page fail", async () => {
+    const { f } = fakeFetch({
+      "webapi.legistar.com": () => new Response("<Error>SQL Server ... The wait operation timed out</Error>", { status: 500 }),
+      "api.firecrawl.dev": () => new Response('{"error":"ERR_EMPTY_RESPONSE"}', { status: 500 }),
+    });
+    const read = createMeetingReader({ firecrawlKey: "k", fetch: f });
+    await expect(read({ name: "Pima", url: "https://pima.legistar.com/Calendar.aspx", kind: "general" }, TODAY))
+      .rejects.toThrow(/Legistar's data feed isn't working right now \(Legistar 500: its database timed out\).*also failed/);
+  });
+
   it("still reads feeds with no Firecrawl key", async () => {
     const { f } = fakeFetch({ "/feed/": () => new Response(xml("")) });
     const read = createMeetingReader({ firecrawlKey: null, fetch: f });
