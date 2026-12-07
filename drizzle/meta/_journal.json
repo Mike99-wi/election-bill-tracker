@@ -71,6 +71,13 @@
       "when": 1796657862592,
       "tag": "0009_montgomery_events_page",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796658884655,
+      "tag": "0010_clear_bucks_montgomery",
+      "breakpoints": true
     }
   ]
 }
