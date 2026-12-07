@@ -11,6 +11,16 @@ const RECHECK_AFTER_MS = 6.5 * DAY;
 const KEEP_PAST_DAYS = 30;
 /** Placeholder older checks saved when a county board's agenda wasn't visible; it isn't evidence of election items. */
 const LEGACY_PLACEHOLDER = /agenda not shown;? check for election items\.?/i;
+/** Calendar entries that aren't meetings: deadlines, notes, closures, election days and the like. */
+const NOT_A_MEETING =
+  /\b(deadline|last day|notes?|reminder|office (?:closed|hours)|closed|closure|holiday|observed|training|registration|application|drop[- ]?box|early voting|mail[- ]in ballot|absentee ballot|polls? (?:open|close)|election day)\b|^\s*(?:(?:general|primary|municipal|special|presidential)\s+)+(?:election|primary)\s*$/i;
+/** Words that mark a real meeting even when one of the words above appears (e.g. "Pre-canvass of mail-in ballots"). */
+const MEETING_WORDS = /\b(meeting|hearing|canvass|recount|session|board|commission|certif\w*|computation|adjudication)\b/i;
+
+export function looksLikeMeeting(title: string): boolean {
+  return !NOT_A_MEETING.test(title) || MEETING_WORDS.test(title);
+}
+
 const DEFAULT_BUDGET_MS = Number(process.env.MEETINGS_BUDGET_MS) || 220_000;
 
 export type MeetingsSummary = {
@@ -55,7 +65,7 @@ export async function runMeetingsCheck(deps: {
     (await db.select({ id: meetingSources.id }).from(meetingSources).where(eq(meetingSources.kind, "general"))).map((r) => r.id),
   );
   const keep = (sourceId: number, m: { title: string; electionItems: string | null }) =>
-    !generalIds.has(sourceId) || isElection(m.title, m.electionItems?.replace(LEGACY_PLACEHOLDER, ""));
+    looksLikeMeeting(m.title) && (!generalIds.has(sourceId) || isElection(m.title, m.electionItems?.replace(LEGACY_PLACEHOLDER, "")));
   const saved = await db.select({ id: meetings.id, sourceId: meetings.sourceId, title: meetings.title, electionItems: meetings.electionItems }).from(meetings);
   const stale = saved.filter((r) => !keep(r.sourceId, r));
   if (stale.length) await db.delete(meetings).where(inArray(meetings.id, stale.map((r) => r.id)));

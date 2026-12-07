@@ -37,6 +37,10 @@ const SCHEMA = {
           agendaUrl: { type: ["string", "null"] },
           detailUrl: { type: ["string", "null"] },
           electionItems: { type: ["string", "null"] },
+          isMeeting: {
+            type: "boolean",
+            description: "true only for a gathering of the board or a public body (regular, special or emergency meeting, hearing, canvass, recount, certification). false for deadlines, notes, reminders, office hours, closures, holidays, trainings, or an election day itself.",
+          },
         },
         required: ["title", "date"],
       },
@@ -50,7 +54,10 @@ function prompt(source: { name: string; kind: SourceKind }, today: string): stri
     `This page lists public meetings of the ${source.name}. Today is ${today}. ` +
     `List every meeting on the page dated from 30 days before today onward, including special, emergency, canvass and recount meetings. ` +
     `For each give: title, date as YYYY-MM-DD, start time, location, a link to the agenda or notice (agendaUrl), and a link to the meeting's own page (detailUrl). ` +
-    `Use null for anything not shown. Do not invent meetings or dates. Ignore cancelled meetings unless the cancellation is the notice.`;
+    `Use null for anything not shown. Do not invent meetings or dates. Ignore cancelled meetings unless the cancellation is the notice. ` +
+    `Only list actual meetings of a board or public body. Calendars often mix in other entries: registration and mail-ballot deadlines, ` +
+    `notes, reminders, office hours or closures, holidays, poll worker trainings, and election days themselves. Leave those out, ` +
+    `and set isMeeting false for anything you are unsure about.`;
   if (source.kind !== "general") return base + ` Leave electionItems null.`;
   return (
     base +
@@ -96,6 +103,7 @@ export function createExtractor(opts: { apiKey: string; fetch?: typeof fetch }):
       const title = str(r.title);
       const date = str(r.date);
       if (!title || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) continue;
+      if (r.isMeeting === false) continue;
       out.push({
         title,
         date,

@@ -63,3 +63,18 @@ describe("firecrawl meeting extraction", () => {
     expect(err.status).toBe(429);
   });
 });
+
+describe("isMeeting flag", () => {
+  it("drops entries Firecrawl marks as not a meeting", async () => {
+    const { createExtractor } = await import("@/lib/meetings/firecrawl");
+    const fetch = async () =>
+      new Response(JSON.stringify({ success: true, data: { json: { meetings: [
+        { title: "Regular Meeting", date: "2026-12-08", isMeeting: true },
+        { title: "Holiday hours", date: "2026-12-09", isMeeting: false },
+        { title: "Special Meeting", date: "2026-12-10" },
+      ] } } }));
+    const extract = createExtractor({ apiKey: "k", fetch: fetch as typeof globalThis.fetch });
+    const out = await extract({ name: "Bucks County Board of Elections", url: "https://example.gov", kind: "election" }, new Date("2026-12-01T00:00:00Z"));
+    expect(out.map((o) => o.title)).toEqual(["Regular Meeting", "Special Meeting"]);
+  });
+});
