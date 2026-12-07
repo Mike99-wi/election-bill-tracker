@@ -235,6 +235,8 @@ export async function runBackupsNowAction(_: ActionState, fd: FormData): Promise
     parts.push(`Legislature pages: checked ${s.website.checked}, found ${s.website.found} new bill${s.website.found === 1 ? "" : "s"}.`);
     if (s.website.failed.length) parts.push(`Failed: ${s.website.failed.map((f) => f.name).join(", ")}.`);
   }
+  if (s.arizona?.updated) parts.push(`Arizona: corrected ${s.arizona.updated} bill${s.arizona.updated === 1 ? "" : "s"} from the legislature's own record.`);
+  if (s.arizona?.failed) parts.push(`Arizona: couldn't reach azleg.gov for ${s.arizona.failed} bill${s.arizona.failed === 1 ? "" : "s"}.`);
   return done(parts.join(" "));
 }
 

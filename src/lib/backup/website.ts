@@ -7,6 +7,7 @@ import { stateCode } from "@/lib/states";
 import type { BillPageExtractor } from "./firecrawl";
 import { TARGET_STATES } from "./pages";
 import { NEW_WINDOW_MS } from "./legiscan";
+import { arizonaFields, type ArizonaLookup } from "./arizona";
 
 const HOUR = 3_600_000;
 /** A state counts as down when neither Open States nor LegiScan has finished a check for it in this long. */
@@ -42,6 +43,8 @@ export async function runWebsiteCheck(deps: {
   /** Check these pages now even if their state isn't down. */
   pageIds?: number[];
   force?: boolean;
+  /** Looks up Arizona bills in the legislature's own API; without it Arizona bills keep what the page showed. */
+  arizona?: ArizonaLookup;
 }): Promise<WebsiteSummary> {
   const { db, extract } = deps;
   const now = deps.now ?? (() => new Date());
@@ -81,7 +84,9 @@ export async function runWebsiteCheck(deps: {
       for (const b of extracted) {
         const matched = matchBill({ title: b.title, abstract: null, subjects: [] }, terms);
         if (!matched.length) continue;
-        const introducedDate = b.introducedDate ?? b.lastActionDate ?? today;
+        // Arizona: take the link, dates, sponsors and committee from the legislature's own record.
+        const az = page.state === "Arizona" && deps.arizona ? await deps.arizona(b.number, startedAt.getUTCFullYear()).catch(() => null) : null;
+        const introducedDate = az?.introducedDate ?? b.introducedDate ?? b.lastActionDate ?? today;
         const id = `web:${stateCode(page.state)}:${identifierKey(b.number)}:${introducedDate.slice(0, 4)}`;
         const candidate = { jurisdiction: page.state, identifier: b.number, introducedDate };
         const other = existing.find((e) => e.id !== id && sameBill(e, candidate));
@@ -98,6 +103,7 @@ export async function runWebsiteCheck(deps: {
           stateUrl: b.link ?? null,
           matchedTerms: matched,
           updatedAt: startedAt,
+          ...(az ? arizonaFields(az) : {}),
         };
         await db
           .insert(bills)
