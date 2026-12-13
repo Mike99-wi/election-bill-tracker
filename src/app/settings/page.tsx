@@ -291,7 +291,7 @@ export default async function SettingsPage() {
         <section>
           <h2 className="text-lg font-semibold">Bill backups</h2>
           <p className="mt-1 max-w-2xl text-sm text-slate">
-            Open States is the main source. Each weekday around noon Central, LegiScan fills in any matching bills Open States hasn&apos;t listed yet, for every state; Open States takes those over when it catches up. If neither Open States nor LegiScan has worked for one of the ten target states in 48 hours, Firecrawl reads that state&apos;s legislature pages below instead.
+            Open States is the main source. Backups run only when needed: if Open States hasn&apos;t completed a check for a state in 48 hours, LegiScan fills in that state&apos;s matching bills (weekdays around noon Central), and Open States takes them over when it catches up. If neither Open States nor LegiScan has worked for one of the ten target states in 48 hours, Firecrawl reads that state&apos;s legislature pages below instead.
           </p>
           <ul className="mt-3 space-y-1 text-sm">
             <li>

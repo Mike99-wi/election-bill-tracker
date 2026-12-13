@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { bills, backupChecks } from "@/db/schema";
+import { bills, backupChecks, ingestCursors } from "@/db/schema";
 import type { DB } from "@/db/types";
 import type { LegiscanClient } from "@/lib/legiscan/client";
 import { normalizeLegiscanBill } from "@/lib/legiscan/normalize";
@@ -19,6 +19,8 @@ export type BackupSummary = {
 
 const DAY = 86_400_000;
 const RECHECK_AFTER_MS = 20 * 60 * 60 * 1000;
+/** LegiScan fills in for a state only once Open States hasn't completed a check for it in this long. */
+export const OPENSTATES_DOWN_MS = 48 * 60 * 60 * 1000;
 /** Bills older than this when first found by a backup aren't "new" in the Monday email. */
 export const NEW_WINDOW_MS = 14 * DAY;
 
@@ -34,8 +36,8 @@ export async function recordCheck(db: DB, source: string, jurisdiction: string, 
 }
 
 /**
- * Daily gap-filler for every state: reads each state's LegiScan bill list, and saves matching bills
- * that aren't already on the site (from Open States or otherwise). Open States takes them over when it catches up.
+ * Backup for states where Open States has been down for 48 hours: reads the state's LegiScan bill list and saves
+ * matching bills that aren't already on the site. Open States takes them over when it catches up.
  */
 export async function runLegiscanCheck(deps: {
   db: DB;
@@ -62,7 +64,10 @@ export async function runLegiscanCheck(deps: {
     (await db.select().from(backupChecks).where(eq(backupChecks.source, "legiscan"))).map((c) => [c.jurisdiction, c]),
   );
   const last = (j: string) => checks.get(j)?.lastCheckedAt?.getTime() ?? 0;
-  const ordered = [...(deps.jurisdictions ?? JURISDICTIONS)].sort((a, b) => last(a) - last(b));
+  // Only where it's needed: states whose Open States check hasn't succeeded in 48 hours (all of them when forced from Settings).
+  const osOk = new Map((await db.select().from(ingestCursors)).map((c) => [c.jurisdiction, c.lastSuccessAt?.getTime() ?? 0]));
+  const needed = (j: string) => deps.force || (osOk.get(j) ?? 0) < startedAt.getTime() - OPENSTATES_DOWN_MS;
+  const ordered = [...(deps.jurisdictions ?? JURISDICTIONS)].filter(needed).sort((a, b) => last(a) - last(b));
 
   for (const jurisdiction of ordered) {
     if (!deps.force && last(jurisdiction) > startedAt.getTime() - RECHECK_AFTER_MS) continue;

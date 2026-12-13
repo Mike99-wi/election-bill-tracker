@@ -182,10 +182,22 @@ describe("backup sources", () => {
   const MAIN = "https://example.gov/0";
   const BACKUP = "https://backup.example.gov/feed/";
 
-  it("uses the backup only when the main source fails, adds only days with nothing listed, and removes nothing", async () => {
+  it("doesn't read the backup on a first failure; tries the main source again next time", async () => {
     const db = await createTestDb();
     const [s] = await addSources(db, 1);
     await db.update(meetingSources).set({ backupUrl: BACKUP }).where(eq(meetingSources.id, s.id));
+    const read: string[] = [];
+    const r = await runMeetingsCheck({ db, now: () => NOW, extract: async (src) => { read.push(src.url); throw new Error("Legistar 500"); } });
+    expect(read).toEqual([MAIN]);
+    expect(r.failed[0].error).toBe("Legistar 500");
+    const [src] = await db.select().from(meetingSources);
+    expect(src).toMatchObject({ lastCheckedAt: null, lastError: "Legistar 500" });
+  });
+
+  it("uses the backup when the main source fails twice in a row, adds only days with nothing listed, and removes nothing", async () => {
+    const db = await createTestDb();
+    const [s] = await addSources(db, 1);
+    await db.update(meetingSources).set({ backupUrl: BACKUP, lastError: "Legistar 500" }).where(eq(meetingSources.id, s.id));
     await db.insert(meetings).values({ sourceId: s.id, title: "Regular Meeting", date: "2026-12-10", time: "9:00 AM" });
     const read: string[] = [];
     const r = await runMeetingsCheck({
@@ -204,8 +216,9 @@ describe("backup sources", () => {
       ["2026-12-12", "Special Meeting - canvass", null, "backup"],
     ]);
     const [src] = await db.select().from(meetingSources);
-    expect(src).toMatchObject({ lastVia: "backup", lastCheckedAt: null });
-    expect(src.lastError).toMatch(/backup was used: Legistar 500/);
+    expect(src.lastVia).toBe("backup");
+    expect(src.lastCheckedAt?.toISOString()).toBe(NOW.toISOString()); // back on the weekly schedule
+    expect(src.lastError).toMatch(/failed twice in a row, so the backup was used: Legistar 500/);
   });
 
   it("lets the main source take over again, replacing backup entries", async () => {
@@ -223,7 +236,7 @@ describe("backup sources", () => {
   it("reports both failures when the backup fails too", async () => {
     const db = await createTestDb();
     const [s] = await addSources(db, 1);
-    await db.update(meetingSources).set({ backupUrl: BACKUP }).where(eq(meetingSources.id, s.id));
+    await db.update(meetingSources).set({ backupUrl: BACKUP, lastError: "main down" }).where(eq(meetingSources.id, s.id));
     const r = await runMeetingsCheck({ db, now: () => NOW, extract: async (src) => { throw new Error(src.url === MAIN ? "main down" : "backup down"); } });
     expect(r.failed[0].error).toBe("Main source failed: main down Backup also failed: backup down");
   });

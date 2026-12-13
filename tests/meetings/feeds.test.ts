@@ -105,7 +105,11 @@ describe("createMeetingReader", () => {
     const read = createMeetingReader({ firecrawlKey: "k", fetch: f });
     expect(await read({ name: "Hamilton", url: "https://boe.example/feed/", kind: "election" }, TODAY)).toEqual([]);
     expect(calls.some((c) => c.includes("firecrawl"))).toBe(false);
-    await read({ name: "Clark", url: "https://clark.legistar.com/Calendar.aspx", kind: "general" }, TODAY);
+    // First failure: no paid fallback read.
+    await expect(read({ name: "Clark", url: "https://clark.legistar.com/Calendar.aspx", kind: "general" }, TODAY)).rejects.toThrow("tried again next weekday");
+    expect(calls.some((c) => c.includes("firecrawl"))).toBe(false);
+    // Failed last time too: now the calendar page is read.
+    await read({ name: "Clark", url: "https://clark.legistar.com/Calendar.aspx", kind: "general", fallback: true }, TODAY);
     expect(calls.at(-1)).toContain("api.firecrawl.dev");
   });
 
@@ -115,7 +119,7 @@ describe("createMeetingReader", () => {
       "api.firecrawl.dev": () => new Response('{"error":"ERR_EMPTY_RESPONSE"}', { status: 500 }),
     });
     const read = createMeetingReader({ firecrawlKey: "k", fetch: f });
-    await expect(read({ name: "Pima", url: "https://pima.legistar.com/Calendar.aspx", kind: "general" }, TODAY))
+    await expect(read({ name: "Pima", url: "https://pima.legistar.com/Calendar.aspx", kind: "general", fallback: true }, TODAY))
       .rejects.toThrow(/Legistar's data feed isn't working right now \(Legistar 500: its database timed out\).*also failed/);
   });
 

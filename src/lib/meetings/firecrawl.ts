@@ -15,7 +15,8 @@ export type ExtractedMeeting = {
 export type EntryType = "meeting" | "training" | "deadline";
 
 export type MeetingExtractor = (
-  source: { name: string; url: string; kind: SourceKind },
+  /** fallback: the main source also failed last time, so a fallback read (e.g. a Legistar board's calendar page) is allowed. */
+  source: { name: string; url: string; kind: SourceKind; fallback?: boolean },
   today: Date,
 ) => Promise<ExtractedMeeting[]>;
 

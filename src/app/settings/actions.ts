@@ -148,7 +148,7 @@ export async function setSourceBackupAction(_: ActionState, fd: FormData): Promi
   try {
     const url = String(fd.get("backupUrl") ?? "");
     await setSourceBackup(getDb(), Number(fd.get("id")), url);
-    return done(url.trim() ? "Backup saved. It's read only when the main source fails." : "Backup removed.");
+    return done(url.trim() ? "Backup saved. It's read only if the main source fails twice in a row." : "Backup removed.");
   } catch (e) {
     return fail(e);
   }

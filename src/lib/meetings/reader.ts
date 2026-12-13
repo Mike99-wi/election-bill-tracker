@@ -4,7 +4,8 @@ import { isRegisterUrl, readRegisterMeetings } from "@/lib/federal/register";
 
 /**
  * Reads a meeting page: from the agency's feed when it publishes one (free), otherwise through Firecrawl.
- * A Legistar board whose web API is down falls back to reading its calendar page through Firecrawl.
+ * A Legistar board whose web API is down falls back to reading its calendar page through Firecrawl, but only when
+ * the API also failed at the board's previous check (one outage day isn't worth a second, paid read).
  */
 export function createMeetingReader(opts: { firecrawlKey?: string | null; fetch?: typeof fetch }): MeetingExtractor {
   const firecrawl = opts.firecrawlKey ? createExtractor({ apiKey: opts.firecrawlKey, fetch: opts.fetch }) : null;
@@ -14,7 +15,8 @@ export function createMeetingReader(opts: { firecrawlKey?: string | null; fetch?
       try {
         return await readLegistar(legistar, today, { fetch: opts.fetch, agendaItems: source.kind === "general" });
       } catch (e) {
-        const down = `Legistar's data feed isn't working right now (${(e as Error).message}); it's a problem on Legistar's end and will be retried tomorrow.`;
+        const down = `Legistar's data feed isn't working right now (${(e as Error).message}); it's a problem on Legistar's end.`;
+        if (!source.fallback) throw new Error(`${down} It will be tried again next weekday, with the calendar page as a fallback if it's still down.`);
         if (!firecrawl) throw new Error(down);
         try {
           return await firecrawl(source, today);

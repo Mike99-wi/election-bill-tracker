@@ -90,13 +90,15 @@ export async function runMeetingsCheck(deps: {
       const cutoff = new Date(today.getTime() - KEEP_PAST_DAYS * DAY).toISOString().slice(0, 10);
       let raw: ExtractedMeeting[];
       let mainError: string | null = null;
+      // Backups are only for real outages: they're used when the main source also failed at its previous check.
+      const failedLastTime = Boolean(source.lastError);
       try {
-        raw = await extract(source, today);
+        raw = await extract({ ...source, fallback: failedLastTime }, today);
       } catch (e) {
-        if (!source.backupUrl) throw e;
+        if (!source.backupUrl || !failedLastTime) throw e;
         mainError = (e as Error).message;
         try {
-          raw = await extract({ ...source, url: source.backupUrl }, today);
+          raw = await extract({ ...source, url: source.backupUrl, fallback: false }, today);
         } catch (e2) {
           throw new Error(`Main source failed: ${mainError} Backup also failed: ${(e2 as Error).message}`);
         }
@@ -122,10 +124,10 @@ export async function runMeetingsCheck(deps: {
             .onConflictDoNothing();
           added++;
         }
-        // Left due (lastCheckedAt unchanged) so the main source is tried again at the next daily run.
+        // Back on the normal weekly schedule; the main source is tried first again next time.
         await db
           .update(meetingSources)
-          .set({ lastError: `Main source failed, so the backup was used: ${mainError}`, lastVia: "backup", lastFound: added })
+          .set({ lastCheckedAt: now(), lastError: `Main source failed twice in a row, so the backup was used: ${mainError}`, lastVia: "backup", lastFound: added })
           .where(eq(meetingSources.id, source.id));
         summary.checked++;
         summary.found += added;

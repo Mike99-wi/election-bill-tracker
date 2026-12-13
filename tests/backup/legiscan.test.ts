@@ -133,3 +133,19 @@ describe("runLegiscanCheck", () => {
     expect(forced.checked).toEqual(["Ohio"]);
   });
 });
+
+describe("runLegiscanCheck only when needed", () => {
+  it("skips states whose Open States check succeeded in the last 48 hours, unless forced", async () => {
+    const db = await createTestDb();
+    const { ingestCursors } = await import("@/db/schema");
+    await db.insert(ingestCursors).values([
+      { jurisdiction: "Ohio", lastSuccessAt: new Date(NOW.getTime() - 3_600_000) },
+      { jurisdiction: "Iowa", lastSuccessAt: new Date(NOW.getTime() - 72 * 3_600_000) },
+    ]);
+    const { client } = fakeLegiscan({}, {});
+    const s = await runLegiscanCheck({ db, client, now: () => NOW, since: SINCE, jurisdictions: ["Ohio", "Iowa"] });
+    expect(s.checked).toEqual(["Iowa"]);
+    const forced = await runLegiscanCheck({ db, client, now: () => NOW, since: SINCE, jurisdictions: ["Ohio"], force: true });
+    expect(forced.checked).toEqual(["Ohio"]);
+  });
+});
