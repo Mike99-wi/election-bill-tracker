@@ -140,7 +140,7 @@ export default async function SettingsPage() {
             </p>
           )}
           <p className="mt-1 max-w-2xl text-sm text-slate">
-            Each page is read about once a week (a few each day, around 1 PM Central). County boards marked &quot;County board&quot; meet about many things; only meetings whose title or agenda is clearly about elections (a canvass, ballots, polling places and so on) are kept.
+            Each page is read about once a week (a few each weekday, around 1 PM Central; nothing runs on weekends). County boards marked &quot;County board&quot; meet about many things; only meetings whose title or agenda is clearly about elections (a canvass, ballots, polling places and so on) are kept.
           </p>
           <ResultForm action={checkMeetingsNowAction} button="Check due pages now" pendingLabel="Checking…" className="mt-3" />
           <table className="mt-4 w-full text-sm">
@@ -212,7 +212,7 @@ export default async function SettingsPage() {
             </p>
           )}
           <p className="mt-1 max-w-2xl text-sm text-slate">
-            Pages where states post proposed election rules and other comment opportunities, each read about once a week (around 2 PM Central). Only election notices are kept; campaign finance, lobbying and ethics notices are left out. Write {"{year}"} in an address that changes every January.
+            Pages where states post proposed election rules and other comment opportunities, each read about once a week (weekdays around 2 PM Central; nothing runs on weekends). Only election notices are kept; campaign finance, lobbying and ethics notices are left out. Write {"{year}"} in an address that changes every January.
           </p>
           <ResultForm action={checkNoticesNowAction} button="Check due pages now" pendingLabel="Checking…" className="mt-3" />
           <table className="mt-4 w-full text-sm">
@@ -291,7 +291,7 @@ export default async function SettingsPage() {
         <section>
           <h2 className="text-lg font-semibold">Bill backups</h2>
           <p className="mt-1 max-w-2xl text-sm text-slate">
-            Open States is the main source. Each day around noon Central, LegiScan fills in any matching bills Open States hasn&apos;t listed yet, for every state; Open States takes those over when it catches up. If neither Open States nor LegiScan has worked for one of the ten target states in 48 hours, Firecrawl reads that state&apos;s legislature pages below instead.
+            Open States is the main source. Each weekday around noon Central, LegiScan fills in any matching bills Open States hasn&apos;t listed yet, for every state; Open States takes those over when it catches up. If neither Open States nor LegiScan has worked for one of the ten target states in 48 hours, Firecrawl reads that state&apos;s legislature pages below instead.
           </p>
           <ul className="mt-3 space-y-1 text-sm">
             <li>

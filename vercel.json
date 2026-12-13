@@ -35,7 +35,7 @@
     },
     {
       "path": "/api/cron/backup",
-      "schedule": "0 18 * * *"
+      "schedule": "0 18 * * 1-5"
     },
     {
       "path": "/api/cron/digest",
@@ -43,11 +43,11 @@
     },
     {
       "path": "/api/cron/meetings",
-      "schedule": "0 19 * * *"
+      "schedule": "0 19 * * 1-5"
     },
     {
       "path": "/api/cron/notices",
-      "schedule": "0 20 * * *"
+      "schedule": "0 20 * * 1-5"
     }
   ]
 }
