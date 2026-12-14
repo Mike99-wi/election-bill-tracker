@@ -102,3 +102,32 @@ describe("migration 0014", () => {
     expect(ns).toHaveLength(3);
   });
 });
+
+describe("migration 0016", () => {
+  it("removes Dallas and Clark with their meetings", async () => {
+    const { PGlite } = await import("@electric-sql/pglite");
+    const { drizzle } = await import("drizzle-orm/pglite");
+    const { migrate } = await import("drizzle-orm/pglite/migrator");
+    const { readMigrationFiles } = await import("drizzle-orm/migrator");
+    const path = await import("node:path");
+    const schema = await import("@/db/schema");
+    const folder = path.resolve(__dirname, "../../drizzle");
+    const db = drizzle(new PGlite(), { schema });
+    // Apply everything up to 0015, add the two boards as a live site has them, then apply 0016.
+    const all = readMigrationFiles({ migrationsFolder: folder });
+    expect(all.length).toBeGreaterThanOrEqual(17);
+    await migrate(db, { migrationsFolder: folder });
+    const [d, c, w] = await db.insert(schema.meetingSources).values([
+      { state: "Texas", name: "Dallas", url: "https://www.dallascountyvotes.org/category/news-announcements/ec/feed/", kind: "election" },
+      { state: "Nevada", name: "Clark", url: "https://clark.legistar.com/Calendar.aspx", kind: "general" },
+      { state: "Nevada", name: "Washoe", url: "https://washoe-nv.legistar.com/Calendar.aspx", kind: "general" },
+    ]).returning();
+    await db.insert(schema.meetings).values([{ sourceId: d.id, title: "x", date: "2027-01-01" }, { sourceId: c.id, title: "y", date: "2027-01-02" }, { sourceId: w.id, title: "z", date: "2027-01-03" }]);
+    const { sql } = await import("drizzle-orm");
+    const fs = await import("node:fs");
+    const file = fs.readdirSync(folder).find((f) => f.startsWith("0016_"))!;
+    await db.execute(sql.raw(fs.readFileSync(path.join(folder, file), "utf8")));
+    expect((await db.select().from(schema.meetingSources)).map((s) => s.name).filter((n) => ["Dallas", "Clark", "Washoe"].includes(n))).toEqual(["Washoe"]);
+    expect((await db.select().from(schema.meetings)).map((m) => m.title)).toEqual(["z"]);
+  });
+});

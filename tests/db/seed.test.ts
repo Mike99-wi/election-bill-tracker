@@ -21,13 +21,13 @@ import { seedMeetingSourcesIfEmpty } from "@/db/seed";
 import { STARTING_SOURCES } from "@/lib/meetings/sources";
 
 describe("seedMeetingSourcesIfEmpty", () => {
-  it("adds the 31 starting sources (27 state and local, 4 federal) once", async () => {
+  it("adds the 29 starting sources (25 state and local, 4 federal) once", async () => {
     const db = await createTestDb();
-    expect(STARTING_SOURCES).toHaveLength(31);
-    expect(new Set(STARTING_SOURCES.map((s) => s.url)).size).toBe(31);
+    expect(STARTING_SOURCES).toHaveLength(29);
+    expect(new Set(STARTING_SOURCES.map((s) => s.url)).size).toBe(29);
     expect(await seedMeetingSourcesIfEmpty(db)).toBe(true);
     await db.delete(meetingSources).where(eq(meetingSources.name, "Bucks County Board of Elections"));
     expect(await seedMeetingSourcesIfEmpty(db)).toBe(false);
-    expect((await db.select().from(meetingSources)).length).toBe(30);
+    expect((await db.select().from(meetingSources)).length).toBe(28);
   });
 });
