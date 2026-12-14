@@ -1,5 +1,5 @@
 /**
- * Starting list of meeting pages to check (25 after Dallas County and Clark County were removed on 2026-12-14), chosen with the team on 2026-11-29. Editable in Settings.
+ * Starting list of meeting pages to check (27), chosen with the team on 2026-11-29. Editable in Settings.
  * RSS feeds and Legistar boards are read directly (no Firecrawl credits); other pages go through Firecrawl.
  */
 import { FEDERAL_MEETING_SOURCES } from "@/lib/federal/register";
@@ -23,6 +23,7 @@ export const STARTING_SOURCES: SourceSeed[] = [
   { state: "Pennsylvania", name: "Montgomery County Election Board", url: "https://www.montgomerycountypa.gov/events?department=27&page=0&category=40", kind: "election" },
   { state: "Pennsylvania", name: "Bucks County Board of Elections", url: "https://www.buckscounty.gov/RSSFeed.aspx?ModID=58&CID=Board-of-Elections-Meetings-and-Events-49", kind: "election" },
   // Texas
+  { state: "Texas", name: "Dallas County Elections Commission", url: "https://www.dallascountyvotes.org/category/news-announcements/ec/feed/", kind: "election" },
   { state: "Texas", name: "Bexar County Election Commission & Elections Board", url: "https://www.bexar.org/RSSFeed.aspx?ModID=65&CID=Elections-Board-and-Canvass-Agendas-3", kind: "election" },
   { state: "Texas", name: "Tarrant County Elections Commission", url: "https://www.tarrantcountytx.gov/en/commissioners-court/boards---commissions/tarrant-county-elections-commission.html", kind: "election" },
   { state: "Texas", name: "Harris County Commissioners Court", url: "https://agenda.harriscountytx.gov/", kind: "general" },
@@ -35,6 +36,7 @@ export const STARTING_SOURCES: SourceSeed[] = [
   { state: "Arizona", name: "Pima County Board of Supervisors", url: "https://pima.legistar.com/Calendar.aspx", kind: "general" },
   // Nevada
   { state: "Nevada", name: "Nevada Secretary of State public meetings", url: "https://www.nvsos.gov/sos-information/news/public-notices", kind: "general" },
+  { state: "Nevada", name: "Clark County Commission", url: "https://clark.legistar.com/Calendar.aspx", kind: "general", backupUrl: "https://www.clarkcountynv.gov/government/board_of_county_commissioners/county-meeting-agendas" },
   { state: "Nevada", name: "Washoe County Commission", url: "https://washoe-nv.legistar.com/Calendar.aspx", kind: "general", backupUrl: "https://washoelife.washoecounty.gov/category/washoe-county/board-of-county-commissioners/commission-agenda/feed/" },
   // Ohio
   { state: "Ohio", name: "Ohio Ballot Board", url: "https://www.ohiosos.gov/office/duties-and-responsibilities/ohio-ballot-board/currently-circulating-petitions", kind: "certification" },
