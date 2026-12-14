@@ -22,7 +22,8 @@ export async function rescanBills(db: DB): Promise<{ removed: number; kept: numb
       continue;
     }
     kept++;
-    await db.update(bills).set({ matchedTerms: matched }).where(eq(bills.id, r.id));
+    const same = matched.length === r.matchedTerms.length && matched.every((t, i) => t === r.matchedTerms[i]);
+    if (!same) await db.update(bills).set({ matchedTerms: matched }).where(eq(bills.id, r.id));
   }
   if (toRemove.length) await db.update(bills).set({ hidden: true }).where(inArray(bills.id, toRemove));
   return { removed: toRemove.length, kept };

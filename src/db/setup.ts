@@ -5,6 +5,8 @@
 import path from "node:path";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { getDb } from "./client";
+import { sql } from "drizzle-orm";
+import { rescanBills } from "../lib/ingest/rescan";
 import { seedIfEmpty, seedMeetingSourcesIfEmpty, seedNoticeSourcesIfEmpty, seedBillPagesIfEmpty } from "./seed";
 
 async function main() {
@@ -18,6 +20,14 @@ async function main() {
   const sources = await seedMeetingSourcesIfEmpty(db);
   const noticePages = await seedNoticeSourcesIfEmpty(db);
   const billPagesAdded = await seedBillPagesIfEmpty(db);
+  // One-time: re-apply the bill matching rules of 2026-12-14 (broad words in titles only) to stored bills.
+  const task = "rescan-2026-12-14-title-only";
+  const done = await db.execute(sql`select 1 from maintenance_tasks where name = ${task}`);
+  if (!(done as unknown as { rows: unknown[] }).rows.length) {
+    const r = await rescanBills(db);
+    await db.execute(sql`insert into maintenance_tasks (name) values (${task}) on conflict do nothing`);
+    console.log(`Re-scanned stored bills: ${r.kept} kept, ${r.removed} hidden.`);
+  }
   console.log(`Database ready.${terms ? " Starting keyword lists added." : ""}${sources ? " Starting meeting pages added." : ""}${noticePages ? " Starting notice pages added." : ""}${billPagesAdded ? " Starting legislature pages added." : ""}`);
 }
 
