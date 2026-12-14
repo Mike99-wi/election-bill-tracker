@@ -78,7 +78,7 @@ async function composeDigest(db: DB, now: Date, appUrl: string, rows: DigestBill
     commentEmail: n.commentEmail,
     commentUrl: n.commentUrl,
   }));
-  return buildDigest({ bills: rows, lastIngestAt: lastIngest?.finishedAt ?? null, appUrl, meetings: upcoming, notices: noticeList });
+  return buildDigest({ bills: rows, lastIngestAt: lastIngest?.finishedAt ?? null, appUrl, meetings: upcoming, notices: noticeList, now });
 }
 
 /**
