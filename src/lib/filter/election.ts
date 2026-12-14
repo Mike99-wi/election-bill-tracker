@@ -10,11 +10,30 @@ const ELECTION_WORDS = [
   "recount", "canvass", "absentee", "electoral", "elector", "redistricting",
 ];
 
-export function electionTest(keywords: string[]) {
-  const patterns = [...new Set([...ELECTION_WORDS, ...keywords])].map(termRegex);
+/**
+ * For county commissions and other bodies that meet about everything (the "County board" pages): words that only
+ * show up when an agenda really is about running elections. Plain "vote" and "poll" are left out ("vote to approve").
+ */
+const STRICT_WORDS = [
+  "election", "elections", "ballot", "ballots", "voter", "voters", "polling", "pollbook", "precinct", "precincts",
+  "recount", "canvass", "absentee", "electoral", "redistricting", "registrar of voters", "voting equipment",
+  "voting system", "voting systems", "vote center", "vote centers", "poll worker", "poll workers", "election department",
+];
+
+/** "Election of Chair and Vice Chair", "elect officers", "officer elections": a board choosing its own officers, not an election. */
+const OFFICER_ELECTION =
+  /\b(?:annual\s+)?(?:election|elect(?:ing)?|selection)\s+(?:of\s+)?(?:a\s+|the\s+|new\s+|its\s+)*(?:board\s+)?(?:chair(?:man|person|woman)?|vice[-\s]?chair\w*|officers?|president|vice[-\s]?president|secretary|treasurer|clerk|members?\s+to\b)[^.;]*|\b(?:chair(?:man|person)?|officers?)(?:\s+and\s+vice[-\s]?chair\w*)?\s+elections?\b/gi;
+
+export const stripOfficerElections = (text: string) => text.replace(OFFICER_ELECTION, " ");
+
+export function electionTest(keywords: string[], opts: { strict?: boolean } = {}) {
+  const words = opts.strict ? STRICT_WORDS : ELECTION_WORDS;
+  const patterns = [...new Set([...words, ...keywords])].map(termRegex);
   return (...parts: (string | null | undefined)[]) => {
-    const text = parts.filter(Boolean).join(" ");
+    const text = stripOfficerElections(parts.filter(Boolean).join(" "));
     return patterns.some((p) => p.test(text));
   };
 }
 
+/** Strict check with no Settings keywords, for picking election items out of an agenda. */
+export const isElectionAgendaItem = electionTest([], { strict: true });

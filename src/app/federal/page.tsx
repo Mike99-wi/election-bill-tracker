@@ -4,6 +4,7 @@ import { listMeetings } from "@/lib/meetings/query";
 import { listNotices } from "@/lib/notices/query";
 import { daysLeft, daysLeftLabel, SOON_DAYS } from "@/lib/notices/present";
 import { FEDERAL } from "@/lib/federal/register";
+import { humanPageUrl } from "@/lib/meetings/feeds";
 import { FEDERAL_BODIES } from "@/lib/federal/bodies";
 import { Header } from "@/components/Header";
 
@@ -52,7 +53,7 @@ export default async function FederalPage({ searchParams }: { searchParams: Prom
                   </div>
                   <div className="flex gap-3 text-sm font-medium sm:justify-end">
                     {m.agendaUrl && <a href={m.agendaUrl} target="_blank" rel="noreferrer" className="text-st-new hover:underline">Agenda</a>}
-                    <a href={m.detailUrl ?? m.source.backupUrl ?? m.source.url} target="_blank" rel="noreferrer" className="text-st-new hover:underline">Notice</a>
+                    <a href={m.detailUrl ?? m.source.backupUrl ?? humanPageUrl(m.source.url)} target="_blank" rel="noreferrer" className="text-st-new hover:underline">Notice</a>
                   </div>
                 </li>
               ))}

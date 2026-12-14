@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getDb } from "@/db/client";
+import { humanPageUrl } from "@/lib/meetings/feeds";
 import { listNotices, listNoticeStates } from "@/lib/notices/query";
 import { NOTICE_CATEGORIES, NEW_DAYS, SOON_DAYS, daysLeft, daysLeftLabel, type NoticeCategory } from "@/lib/notices/present";
 import { Header } from "@/components/Header";
@@ -101,7 +102,7 @@ export default async function NoticesPage({ searchParams }: { searchParams: Prom
                     </p>
                     {n.summary && <p className="mt-1 text-sm text-slate">{n.summary}</p>}
                     <p className="mt-1 text-xs text-slate">
-                      Found on <a href={n.source.url.replaceAll("{year}", today.slice(0, 4))} target="_blank" rel="noreferrer" className="underline">{n.source.name}</a>
+                      Found on <a href={humanPageUrl(n.source.url.replaceAll("{year}", today.slice(0, 4)))} target="_blank" rel="noreferrer" className="underline">{n.source.name}</a>
                       {n.publishedDate && `, published ${fmtDay(n.publishedDate)}`}
                     </p>
                   </div>

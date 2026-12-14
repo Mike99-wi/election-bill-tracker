@@ -3,7 +3,7 @@ import { getDb } from "@/db/client";
 import { filterTerms, ingestRuns, digestRecipients, meetingSources, noticeSources, billPages, backupChecks } from "@/db/schema";
 import { TARGET_STATES, pageUrl } from "@/lib/backup/pages";
 import { statesNeedingWebsiteBackup } from "@/lib/backup/website";
-import { readsFromFeed } from "@/lib/meetings/feeds";
+import { readsFromFeed, humanPageUrl } from "@/lib/meetings/feeds";
 import { JURISDICTIONS } from "@/lib/openstates/jurisdictions";
 import { requireAdmin } from "@/lib/admin/require";
 import { isMailConfigured } from "@/lib/mail/send";
@@ -152,7 +152,7 @@ export default async function SettingsPage() {
                 <tr key={s.id} className={`border-b border-rule align-top ${s.active ? "" : "text-slate"}`}>
                   <td className="py-2 pr-3">
                     <span className="block text-xs text-slate">{s.state}</span>
-                    <a href={s.url} target="_blank" rel="noreferrer" className="hover:underline">{s.name}</a>
+                    <a href={humanPageUrl(s.url)} target="_blank" rel="noreferrer" className="hover:underline">{s.name}</a>
                     {readsFromFeed(s.url) && <span className="ml-2 rounded border border-rule px-1 text-xs text-slate" title="Read from the agency's feed, not through Firecrawl">Feed, no credits</span>}
                     <details className="mt-1 text-xs text-slate">
                       <summary className="cursor-pointer">

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getDb } from "@/db/client";
+import { humanPageUrl } from "@/lib/meetings/feeds";
 import { listMeetings, listMeetingStates } from "@/lib/meetings/query";
 import { Header } from "@/components/Header";
 import { stateCode } from "@/lib/states";
@@ -78,7 +79,7 @@ export default async function MeetingsPage({ searchParams }: { searchParams: Pro
                       </div>
                       <div className="flex gap-3 text-sm font-medium sm:justify-end">
                         {m.agendaUrl && <a href={m.agendaUrl} target="_blank" rel="noreferrer" className="text-st-new hover:underline">Agenda</a>}
-                        <a href={m.detailUrl ?? m.source.url} target="_blank" rel="noreferrer" className="text-st-new hover:underline">{m.entryType === "meeting" ? "Meeting page" : "Details"}</a>
+                        <a href={m.detailUrl ?? humanPageUrl(m.source.url)} target="_blank" rel="noreferrer" className="text-st-new hover:underline">{m.entryType === "meeting" ? "Meeting page" : "Details"}</a>
                       </div>
                     </li>
                   ))}

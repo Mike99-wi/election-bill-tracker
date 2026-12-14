@@ -4,6 +4,7 @@
  * - RSS feeds (CivicPlus RSSFeed.aspx calendars and agenda centers, WordPress /feed/ pages, other .rss/.xml feeds)
  */
 import type { ExtractedMeeting } from "./firecrawl";
+import { isElectionAgendaItem } from "@/lib/filter/election";
 
 const DAY = 86_400_000;
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
@@ -26,7 +27,6 @@ export const isFeedUrl = (url: string) => /RSSFeed\.aspx|Feed\.ashx|\/feed\/?(?:
 export const readsFromFeed = (url: string) =>
   Boolean(legistarTarget(url)) || isFeedUrl(url) || /^https:\/\/www\.federalregister\.gov\/api\//i.test(url);
 
-const ELECTION_ITEM = /\belect|ballot|\bvot(?:e|er|ing)|canvass|poll(?:ing|s)?\b|recount|registrar/i;
 
 type LegistarEvent = {
   EventId: number; EventBodyName: string; EventDate: string; EventTime: string | null; EventLocation: string | null;
@@ -64,7 +64,7 @@ export async function readLegistar(
       const r = await doFetch(`${base}/events/${e.EventId}/eventitems`);
       if (r.ok) {
         const items = (await r.json()) as { EventItemTitle?: string | null }[];
-        const hits = items.map((i) => i.EventItemTitle?.replace(/\s+/g, " ").trim() ?? "").filter((t) => t && ELECTION_ITEM.test(t));
+        const hits = items.map((i) => i.EventItemTitle?.replace(/\s+/g, " ").trim() ?? "").filter((t) => t && isElectionAgendaItem(t));
         electionItems = hits.length ? hits.slice(0, 5).map((t) => (t.length > 200 ? `${t.slice(0, 197)}…` : t)).join("; ") : null;
       }
     }
@@ -147,4 +147,30 @@ export async function readRss(url: string, opts: { fetch?: typeof fetch } = {}):
     }
   }
   return out.filter((m) => !/cancel/i.test(m.title));
+}
+
+/**
+ * The page a person should land on for a source address: feeds and data addresses (RSS, Federal Register API)
+ * aren't readable pages, so they're turned into the agency's matching web page.
+ */
+export function humanPageUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    if (u.hostname === "www.federalregister.gov" && u.pathname.startsWith("/api/")) {
+      const q = new URLSearchParams();
+      for (const [k, v] of u.searchParams) if (k.startsWith("conditions[")) q.append(k, v);
+      return `https://www.federalregister.gov/documents/search?${q.toString()}`;
+    }
+    if (/\/RSSFeed\.aspx$/i.test(u.pathname)) {
+      const mod = u.searchParams.get("ModID");
+      const cid = u.searchParams.get("CID")?.match(/-(\d+)$/)?.[1];
+      if (mod === "58") return `${u.origin}/calendar.aspx${cid ? `?CID=${cid}` : ""}`;
+      if (mod === "65") return `${u.origin}/AgendaCenter`;
+      return u.origin;
+    }
+    if (/\/feed\/?$/i.test(u.pathname)) return `${u.origin}${u.pathname.replace(/feed\/?$/i, "")}`;
+    return url;
+  } catch {
+    return url;
+  }
 }

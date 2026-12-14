@@ -1,6 +1,7 @@
 import { and, desc, eq, gt, isNotNull, isNull } from "drizzle-orm";
 import { bills, digestRuns, digestRecipients, ingestRuns } from "@/db/schema";
 import { listMeetings } from "@/lib/meetings/query";
+import { humanPageUrl } from "@/lib/meetings/feeds";
 import { listDigestNotices } from "@/lib/notices/query";
 import { normalizeEmail } from "@/lib/settings/recipients";
 import type { DB } from "@/db/types";
@@ -60,7 +61,7 @@ async function composeDigest(db: DB, now: Date, appUrl: string, rows: DigestBill
     title: m.title,
     date: m.date,
     time: m.time,
-    link: m.detailUrl ?? m.agendaUrl ?? m.source.url,
+    link: m.detailUrl ?? m.agendaUrl ?? humanPageUrl(m.source.url),
     entryType: m.entryType,
   }));
   const newSince = new Date(now.getTime() - 7 * DAY);
@@ -71,7 +72,7 @@ async function composeDigest(db: DB, now: Date, appUrl: string, rows: DigestBill
     agency: n.agency,
     commentDeadline: n.commentDeadline && n.commentDeadline >= today ? n.commentDeadline : null,
     hearingDate: n.hearingDate && n.hearingDate >= today ? n.hearingDate : null,
-    link: n.url ?? n.source.url.replaceAll("{year}", today.slice(0, 4)),
+    link: n.url ?? humanPageUrl(n.source.url.replaceAll("{year}", today.slice(0, 4))),
     isNew: n.firstSeenAt >= newSince,
     commentTime: n.commentTime,
     commentEmail: n.commentEmail,

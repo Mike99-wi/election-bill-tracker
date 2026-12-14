@@ -68,7 +68,8 @@ export async function runMeetingsCheck(deps: {
 
   // County boards ("general") meet about everything; keep their meetings only when the title or agenda
   // items are about elections. Election boards' meetings are all kept.
-  const isElection = electionTest((await loadFilterTerms(db)).include);
+  // County boards meet about everything: only a real elections item (a canvass, polling places, ballots...) keeps a meeting.
+  const isElection = electionTest((await loadFilterTerms(db)).include, { strict: true });
   const generalIds = new Set(
     (await db.select({ id: meetingSources.id }).from(meetingSources).where(eq(meetingSources.kind, "general"))).map((r) => r.id),
   );
