@@ -42,3 +42,17 @@ describe("loadFilterTerms", () => {
     expect(await loadFilterTerms(db)).toEqual({ include: ["ballot"], exclude: ["elect to receive"], subjects: ["Elections"] });
   });
 });
+
+describe("broad words count only in the title", () => {
+  const t: FilterTerms = { include: ["election", "voter", "absentee", "voter registration"], exclude: [], subjects: [] };
+  it("ignores 'election' and 'voter' used in passing in a summary", () => {
+    expect(matchBill(bill("Surveillance pricing.", "approved by the voters as Proposition 24 at the November 3, 2020, statewide general election"), t)).toEqual([]);
+    expect(matchBill(bill("Library and museum districts", "subject to approval by a majority of the qualified voters; elections conducted under state law"), t)).toEqual([]);
+  });
+  it("still matches specific terms in a summary", () => {
+    expect(matchBill(bill("Relating to county clerks", "changes to voter registration and absentee applications"), t)).toEqual(["absentee", "voter registration"]);
+  });
+  it("matches broad words in the title", () => {
+    expect(matchBill(bill("Elections; photo identification"), t)).toEqual(["election"]);
+  });
+});

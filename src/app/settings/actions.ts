@@ -47,7 +47,7 @@ export async function removeTermAction(fd: FormData) {
 export async function rescanAction(_: ActionState): Promise<ActionState> {
   await requireAdmin();
   const r = await rescanBills(getDb());
-  return done(`Re-scan finished: ${r.kept} bills kept, ${r.removed} bills that no longer match removed.`);
+  return done(`Re-scan finished: ${r.kept} bills kept, ${r.removed} bills that no longer match hidden (tick "Include hidden bills" on the Bills page to see them).`);
 }
 
 export async function addRecipientAction(_: ActionState, fd: FormData): Promise<ActionState> {

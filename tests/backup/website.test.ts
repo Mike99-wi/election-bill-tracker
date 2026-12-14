@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { describe, it, expect } from "vitest";
 import { createTestDb } from "../helpers/testDb";
 import { seedTerms, sampleBill } from "../helpers/factories";
@@ -67,6 +68,20 @@ describe("runWebsiteCheck", () => {
       ["web:TX:HB45:2027", "web", "HB 45"],
     ]);
     expect(rows[1]).toMatchObject({ openstatesUrl: null, stateUrl: "https://leg.example/HB 0045", sponsors: [{ name: "Rep. A", primary: true }] });
+  });
+
+  it("never guesses a date: undated bills are skipped, last-action-only bills aren't new", async () => {
+    const db = await setup(60, null);
+    await runWebsiteCheck({
+      db,
+      now: () => NOW,
+      extract: async () => [
+        xb("SB 915", "Absentee ballot drop boxes", { introducedDate: null, lastActionDate: null }),
+        xb("SB 916", "Absentee ballot witnesses", { introducedDate: null, lastActionDate: NOW.toISOString().slice(0, 10) }),
+      ],
+    });
+    const rows = await db.select().from(bills).where(eq(bills.source, "web"));
+    expect(rows.map((r) => [r.identifier, r.backfilled])).toEqual([["SB 916", true]]);
   });
 
   it("checks a page on request even when nothing is down, and records errors", async () => {

@@ -74,7 +74,6 @@ export async function runWebsiteCheck(deps: {
     }
     const page = due[i];
     try {
-      const today = startedAt.toISOString().slice(0, 10);
       const extracted = await extract(page, startedAt, terms.include);
       const existing = await db
         .select({ id: bills.id, jurisdiction: bills.jurisdiction, identifier: bills.identifier, introducedDate: bills.introducedDate })
@@ -86,7 +85,11 @@ export async function runWebsiteCheck(deps: {
         if (!matched.length) continue;
         // Arizona: take the link, dates, sponsors and committee from the legislature's own record.
         const az = page.state === "Arizona" && deps.arizona ? await deps.arizona(b.number, startedAt.getUTCFullYear()).catch(() => null) : null;
-        const introducedDate = az?.introducedDate ?? b.introducedDate ?? b.lastActionDate ?? today;
+        // Never guess a date: a bill whose page shows no date can't be placed in a session, so it's left out.
+        // A last-action date alone places it, but doesn't make it new (old bills get end-of-session actions).
+        const knownIntroduced = az?.introducedDate ?? b.introducedDate ?? null;
+        const introducedDate = knownIntroduced ?? b.lastActionDate;
+        if (!introducedDate) continue;
         const id = `web:${stateCode(page.state)}:${identifierKey(b.number)}:${introducedDate.slice(0, 4)}`;
         const candidate = { jurisdiction: page.state, identifier: b.number, introducedDate };
         const other = existing.find((e) => e.id !== id && sameBill(e, candidate));
@@ -107,7 +110,7 @@ export async function runWebsiteCheck(deps: {
         };
         await db
           .insert(bills)
-          .values({ id, ...fields, source: "web", firstSeenAt: now(), backfilled: Date.parse(introducedDate) < startedAt.getTime() - NEW_WINDOW_MS })
+          .values({ id, ...fields, source: "web", firstSeenAt: now(), backfilled: !knownIntroduced || Date.parse(introducedDate) < startedAt.getTime() - NEW_WINDOW_MS })
           .onConflictDoUpdate({ target: bills.id, set: fields });
         existing.push({ id, ...candidate });
         found++;

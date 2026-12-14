@@ -19,6 +19,16 @@ export type BillFilters = {
 };
 
 /** Parse URL search params into filters, ignoring anything invalid. */
+/**
+ * First day of the current two-year legislative cycle: Nov 1 before the odd year (prefiling starts then).
+ * Dec 2026 through Oct 2028 -> 2026-11-01.
+ */
+export function currentSessionStart(now: Date = new Date()): string {
+  const y = now.getUTCFullYear();
+  const odd = y % 2 === 1 ? y : now.getUTCMonth() >= 10 ? y + 1 : y - 1;
+  return `${odd - 1}-11-01`;
+}
+
 export function filtersFromParams(p: Record<string, string | string[] | undefined>): BillFilters {
   const one = (k: string) => (Array.isArray(p[k]) ? p[k]![0] : (p[k] as string | undefined))?.trim() || undefined;
   const date = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);

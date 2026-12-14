@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getDb } from "@/db/client";
-import { listBills, listStates, listYears, filtersFromParams, PAGE_SIZE } from "@/lib/bills/query";
+import { listBills, listStates, listYears, filtersFromParams, currentSessionStart, PAGE_SIZE } from "@/lib/bills/query";
 import { Header } from "@/components/Header";
 import { stateCode } from "@/lib/states";
 
@@ -12,6 +12,20 @@ const fmtDate = (d: string) =>
 export default async function BillsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
   const f = filtersFromParams(params);
+  // With no filters chosen, open on the current session; "all=1" shows every year.
+  const showAll = params.all === "1";
+  // Picking a year or dates replaces it; state, search and "new" filters work within it.
+  const userFrom = f.introducedFrom;
+  const sessionView = !showAll && !f.year && !f.introducedFrom && !f.introducedTo;
+  const sessionStart = currentSessionStart();
+  if (sessionView) f.introducedFrom = sessionStart;
+  const keep = (extra: Record<string, string>) => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) if (typeof v === "string" && v && k !== "page" && k !== "all") q.set(k, v);
+    for (const [k, v] of Object.entries(extra)) q.set(k, v);
+    const s = q.toString();
+    return s ? `/?${s}` : "/";
+  };
   const db = getDb();
   const [{ rows, total, newThisWeek }, states, years] = await Promise.all([listBills(db, f), listStates(db), listYears(db)]);
   const page = f.page ?? 1;
@@ -38,6 +52,7 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
         </div>
 
         <form className="mt-6 flex flex-wrap items-end gap-3 text-sm" role="search">
+          {showAll && <input type="hidden" name="all" value="1" />}
           <label className="flex flex-col gap-1">
             <span className="text-slate">State</span>
             <select name="state" defaultValue={f.state ?? ""} className="rounded border border-rule bg-white px-2 py-1.5">
@@ -54,7 +69,7 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-slate">Introduced from</span>
-            <input type="date" name="from" defaultValue={f.introducedFrom} className="rounded border border-rule bg-white px-2 py-1" />
+            <input type="date" name="from" defaultValue={userFrom} className="rounded border border-rule bg-white px-2 py-1" />
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-slate">to</span>
@@ -75,6 +90,18 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
         <p className="mt-6 text-sm text-slate">
           {total} {total === 1 ? "bill" : "bills"}
           {pages > 1 && `, page ${page} of ${pages}`}
+          {sessionView && (
+            <>
+              {" "}in the current session (introduced or prefiled since {fmtDate(sessionStart)}).{" "}
+              <Link href={keep({ all: "1" })} className="underline hover:text-ink">Show all years</Link>
+            </>
+          )}
+          {showAll && (
+            <>
+              {" "}from all years.{" "}
+              <Link href={keep({})} className="underline hover:text-ink">Current session only</Link>
+            </>
+          )}
         </p>
 
         {rows.length === 0 ? (

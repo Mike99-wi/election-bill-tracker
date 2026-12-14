@@ -31,3 +31,13 @@ describe("seedMeetingSourcesIfEmpty", () => {
     expect((await db.select().from(meetingSources)).length).toBe(50);
   });
 });
+
+import { currentSessionStart } from "@/lib/bills/query";
+describe("currentSessionStart", () => {
+  it("is Nov 1 before the odd year", () => {
+    expect(currentSessionStart(new Date("2026-12-14T12:00:00Z"))).toBe("2026-11-01");
+    expect(currentSessionStart(new Date("2027-06-01T12:00:00Z"))).toBe("2026-11-01");
+    expect(currentSessionStart(new Date("2028-10-15T12:00:00Z"))).toBe("2026-11-01");
+    expect(currentSessionStart(new Date("2028-11-02T12:00:00Z"))).toBe("2028-11-01");
+  });
+});

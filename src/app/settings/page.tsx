@@ -94,7 +94,7 @@ export default async function SettingsPage() {
           </div>
           <div className="mt-6 max-w-xl">
             <p className="text-sm text-slate">
-              List changes apply to new bills automatically. Re-scan applies them to bills already stored; bills that no longer match are removed unless they have a hearing date.
+              List changes apply to new bills automatically. Re-scan applies them to bills already stored; bills that no longer match are hidden unless they have a hearing date. Broad words like “election” and “voter” count only in a bill’s title.
             </p>
             <ResultForm action={rescanAction} button="Re-scan stored bills" pendingLabel="Re-scanning…" className="mt-2" />
           </div>

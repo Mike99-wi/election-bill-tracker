@@ -3,7 +3,7 @@ import { bills } from "@/db/schema";
 import type { DB } from "@/db/types";
 import { matchBill, loadFilterTerms } from "@/lib/filter/match";
 
-/** Re-apply the current filter lists to stored bills. Bills that no longer match are removed unless they have a hearing date. */
+/** Re-apply the current filter lists to stored bills. Bills that no longer match are hidden (not deleted) unless they have a hearing date. */
 export async function rescanBills(db: DB): Promise<{ removed: number; kept: number }> {
   const terms = await loadFilterTerms(db);
   const rows = await db
@@ -24,6 +24,6 @@ export async function rescanBills(db: DB): Promise<{ removed: number; kept: numb
     kept++;
     await db.update(bills).set({ matchedTerms: matched }).where(eq(bills.id, r.id));
   }
-  if (toRemove.length) await db.delete(bills).where(inArray(bills.id, toRemove));
+  if (toRemove.length) await db.update(bills).set({ hidden: true }).where(inArray(bills.id, toRemove));
   return { removed: toRemove.length, kept };
 }

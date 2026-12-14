@@ -7,7 +7,7 @@ import { rescanBills } from "@/lib/ingest/rescan";
 import { bills, filterTerms } from "@/db/schema";
 
 describe("rescanBills", () => {
-  it("removes bills that no longer match unless they have a hearing date", async () => {
+  it("hides bills that no longer match unless they have a hearing date", async () => {
     const db = await createTestDb();
     await seedTerms(db, ["ballot", "canvass"]);
     const client = fakeClient({
@@ -19,6 +19,7 @@ describe("rescanBills", () => {
     const r = await rescanBills(db);
     expect(r).toEqual({ removed: 1, kept: 2 });
     const rows = await db.select().from(bills).orderBy(bills.id);
-    expect(rows.map((b) => [b.id, b.matchedTerms])).toEqual([["b2", []], ["b3", ["canvass"]]]);
+    expect(rows.map((b) => [b.id, b.hidden])).toEqual([["b1", true], ["b2", false], ["b3", false]]);
+    expect(rows.find((b) => b.id === "b3")!.matchedTerms).toEqual(["canvass"]);
   });
 });
