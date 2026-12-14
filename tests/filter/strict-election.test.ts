@@ -36,3 +36,24 @@ describe("humanPageUrl", () => {
     expect(humanPageUrl("https://www.wake.gov/x")).toBe("https://www.wake.gov/x");
   });
 });
+
+describe("county-board election administration items", () => {
+  const keep = [
+    "Approve agreement with Hart InterCivic for replacement tabulators, $2,450,000",
+    "Authorize purchase of electronic poll books from KnowInk",
+    "Accept HAVA election security grant",
+    "Budget amendment for the Elections Department to lease ballot-marking devices",
+    "Approve contract with Election Systems & Software (ES&S) for ballot printing",
+    "Appoint members to the Board of Elections",
+    "Approve vote center locations for the March primary",
+    "Registrar of Voters staffing request",
+  ];
+  for (const t of keep) it(`keeps: ${t}`, () => expect(isElectionAgendaItem(t)).toBe(true));
+  const drop = [
+    "Election of Chair and Vice Chair",
+    "Approve purchase of road salt",
+    "Vote to approve consent agenda",
+    "Redevelopment Agency budget amendment",
+  ];
+  for (const t of drop) it(`drops: ${t}`, () => expect(isElectionAgendaItem(t)).toBe(false));
+});

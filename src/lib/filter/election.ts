@@ -18,6 +18,18 @@ const STRICT_WORDS = [
   "election", "elections", "ballot", "ballots", "voter", "voters", "polling", "pollbook", "precinct", "precincts",
   "recount", "canvass", "absentee", "electoral", "redistricting", "registrar of voters", "voting equipment",
   "voting system", "voting systems", "vote center", "vote centers", "poll worker", "poll workers", "election department",
+  // Election offices
+  "board of elections", "board of election commissioners", "election board", "election commission", "elections office",
+  "elections division", "election administrator", "elections administrator", "supervisor of elections", "registrar of voters",
+  "voter registrar", "voter services", "voter registration", "county recorder elections",
+  // Equipment and money for it
+  "voting machine", "voting machines", "voting equipment", "election equipment", "tabulator", "tabulators",
+  "ballot marking device", "ballot marking devices", "ballot-marking device", "ballot-marking devices", "BMD", "BMDs",
+  "poll book", "poll books", "pollbooks", "e-pollbook", "e-pollbooks", "electronic poll book", "electronic poll books",
+  "ballot printing", "ballot on demand", "election security", "HAVA", "Help America Vote Act",
+  // Election equipment and services vendors
+  "Dominion Voting", "Election Systems & Software", "Election Systems and Software", "ES&S", "Hart InterCivic",
+  "Clear Ballot", "KnowInk", "Tenex", "Enhanced Voting", "Democracy Live", "VR Systems", "Unisyn", "BallotTrax",
 ];
 
 /** "Election of Chair and Vice Chair", "elect officers", "officer elections": a board choosing its own officers, not an election. */

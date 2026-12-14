@@ -66,9 +66,11 @@ function prompt(source: { name: string; kind: SourceKind }, today: string): stri
   if (source.kind !== "general") return base + ` Leave electionItems null.`;
   return (
     base +
-    ` This board handles many topics. In electionItems, briefly list any agenda items about elections ` +
-    `(canvassing or certifying results, polling places, voting equipment, election staffing or budget, ballots, voter registration). ` +
-    `Include a meeting only if its title or its agenda shown on this page is about elections; leave out zoning, land use, budget-only and other meetings. ` +
+    ` This board handles many topics. In electionItems, briefly list any agenda items about running elections: canvassing or ` +
+    `certifying results, polling places or vote centers, buying, leasing or funding voting equipment (tabulators, ballot-marking ` +
+    `devices, poll books) or contracts with election vendors, election office budgets, staffing, grants or appointments, ballots ` +
+    `and ballot printing, voter registration, and the board or office of elections. Name the vendor or amount if shown. ` +
+    `Include a meeting only if its title or its agenda shown on this page has such an item; leave out meetings with none. ` +
     `Never guess at agenda items you can't see.`
   );
 }

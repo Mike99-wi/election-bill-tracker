@@ -103,3 +103,18 @@ describe("dateShownOnPage", () => {
     expect(out.map((o) => o.title)).toEqual(["Regular Meeting"]);
   });
 });
+
+describe("county board prompt", () => {
+  it("sends the election-administration instructions for county boards", async () => {
+    const { createExtractor } = await import("@/lib/meetings/firecrawl");
+    let sent = "";
+    const fetch = (async (_u: string, init?: RequestInit) => {
+      sent = String(init?.body ?? "");
+      return Response.json({ data: { json: { meetings: [] }, markdown: "" } });
+    }) as unknown as typeof globalThis.fetch;
+    await createExtractor({ apiKey: "k", fetch })({ name: "Maricopa County Board of Supervisors", url: "https://x.gov", kind: "general" }, new Date("2026-12-14T00:00:00Z"));
+    expect(sent).toMatch(/voting equipment \(tabulators/);
+    expect(sent).toMatch(/contracts with election vendors/);
+    expect(sent).not.toMatch(/budget-only/);
+  });
+});
