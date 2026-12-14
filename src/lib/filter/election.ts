@@ -36,10 +36,8 @@ const STRICT_WORDS = [
 /** "Election of Chair and Vice Chair", "elect officers", "officer elections": a board choosing its own officers, not an election. */
 const OFFICER_ELECTION =
   /\b(?:annual\s+)?(?:elections?|elect(?:ing)?|selection)\s+(?:of\s+)?(?:(?:a|the|new|its|board|committee|commission|[A-Z]{2,6})\s+){0,3}(?:chair(?:man|person|woman)?|vice[-\s]?chair\w*|officers?|president|vice[-\s]?president|secretary|treasurer|clerk|members?\s+to\b|at[-\s]large|positions?\b)[^.;]*|\b(?:chair(?:man|person)?|officers?)(?:\s+and\s+vice[-\s]?chair\w*)?\s+elections?\b/gi;
-/** "Approval of minutes of ... the Canvass meeting of Nov 13" is housekeeping, not election business. */
-const MINUTES = /\b(?:approv\w*|accept\w*|adopt\w*)\s+(?:of\s+)?(?:the\s+)?(?:[\w-]+\s+){0,2}?minutes\b[^.;]*/gi;
 
-export const stripOfficerElections = (text: string) => text.replace(OFFICER_ELECTION, " ").replace(MINUTES, " ");
+export const stripOfficerElections = (text: string) => text.replace(OFFICER_ELECTION, " ");
 
 export function electionTest(keywords: string[], opts: { strict?: boolean } = {}) {
   const words = opts.strict ? STRICT_WORDS : ELECTION_WORDS;
