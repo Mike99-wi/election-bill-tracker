@@ -57,3 +57,14 @@ describe("county-board election administration items", () => {
   ];
   for (const t of drop) it(`drops: ${t}`, () => expect(isElectionAgendaItem(t)).toBe(false));
 });
+
+describe("Washoe Dec 2026 examples", () => {
+  it("ignores officer elections with an acronym and approval of minutes", () => {
+    expect(isElectionAgendaItem("ELECTION OF LEPC VICE CHAIR AND AT-LARGE POSITIONS")).toBe(false);
+    expect(isElectionAgendaItem("Approval of minutes for the Board of County Commissioners' regular meetings of November 10, 2026, and November 17, 2026, and the Canvass meeting of November 13, 2026. Clerk.")).toBe(false);
+  });
+  it("still keeps real election business", () => {
+    expect(isElectionAgendaItem("Canvass of the vote for the November 3, 2026 General Election")).toBe(true);
+    expect(isElectionAgendaItem("Approve contract with Dominion Voting Systems for tabulators")).toBe(true);
+  });
+});
