@@ -21,7 +21,8 @@ const STRICT_WORDS = [
   // Election offices
   "board of elections", "board of election commissioners", "election board", "election commission", "elections office",
   "elections division", "election administrator", "elections administrator", "supervisor of elections", "registrar of voters",
-  "voter registrar", "voter services", "voter registration", "county recorder elections",
+  "voter registrar", "voter services", "voter registration", "county recorder elections", "BOE", "BOER",
+  "board of elections and registration",
   // Equipment and money for it
   "voting machine", "voting machines", "voting equipment", "election equipment", "tabulator", "tabulators",
   "ballot marking device", "ballot marking devices", "ballot-marking device", "ballot-marking devices", "BMD", "BMDs",
