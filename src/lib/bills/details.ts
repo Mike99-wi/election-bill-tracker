@@ -20,7 +20,8 @@ export async function ensureBillDetails(db: DB, bill: Bill, fetchDetails: Detail
     const set = { actions, ...(fetched.length ? { sponsors: fetched } : {}) };
     await db.update(bills).set(set).where(eq(bills.id, bill.id));
     return { ...bill, ...set };
-  } catch {
+  } catch (e) {
+    console.warn(`Couldn't load history for ${bill.id}: ${(e as Error).message}`);
     return bill;
   }
 }
