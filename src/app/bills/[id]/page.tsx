@@ -2,8 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDb } from "@/db/client";
 import { getBill } from "@/lib/bills/query";
-import { ensureBillDetails } from "@/lib/bills/details";
-import { fetchBillDetails } from "@/lib/openstates/client";
+import { ensureBillDetails, legiscanDetails } from "@/lib/bills/details";
+import { createLegiscanClient } from "@/lib/legiscan/client";
 import { chamberLabel, newestFirst, partyTally, sponsorLabel } from "@/lib/bills/present";
 import { Header } from "@/components/Header";
 import { BillControls } from "./BillControls";
@@ -24,8 +24,8 @@ export default async function BillPage({ params }: { params: Promise<{ id: strin
   const db = getDb();
   const found = await getBill(db, decodeURIComponent(id));
   if (!found) notFound();
-  const apiKey = process.env.OPENSTATES_API_KEY;
-  const bill = await ensureBillDetails(db, found, apiKey ? (billId) => fetchBillDetails(billId, { apiKey }) : null);
+  const lsKey = process.env.LEGISCAN_API_KEY;
+  const bill = await ensureBillDetails(db, found, lsKey ? legiscanDetails(createLegiscanClient({ apiKey: lsKey })) : null);
   const primary = bill.sponsors.filter((s) => s.primary);
   const others = bill.sponsors.filter((s) => !s.primary);
   const tally = partyTally(bill.sponsors);
@@ -103,7 +103,7 @@ export default async function BillPage({ params }: { params: Promise<{ id: strin
             ) : (
               <p className="mt-2 text-sm text-slate">
                 {bill.actions === null
-                  ? "History hasn't been loaded for this bill yet. It will appear after the next daily check updates the bill; the official bill page has it now."
+                  ? "History hasn't been loaded for this bill yet. It will appear once the bill's next action comes in; the official bill page has it now."
                   : "No actions listed yet."}
               </p>
             )}

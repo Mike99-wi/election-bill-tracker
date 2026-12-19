@@ -33,7 +33,11 @@ export type LSBill = {
 export type LegiscanClient = {
   masterList(stateCode: string): Promise<LSMasterList>;
   getBill(billId: number): Promise<LSBill>;
+  /** Bills in a state with this exact number, any session, most recently active first. */
+  findBill(stateCode: string, billNumber: string): Promise<LSSearchResult[]>;
 };
+
+export type LSSearchResult = { bill_id: number; bill_number: string; last_action_date?: string | null; title?: string };
 
 export class LegiscanError extends Error {
   constructor(message: string) {
@@ -69,6 +73,15 @@ export function createLegiscanClient(opts: { apiKey: string; fetch?: typeof fetc
     async getBill(billId) {
       const body = await call({ op: "getBill", id: String(billId) });
       return body.bill as LSBill;
+    },
+    async findBill(stateCode, billNumber) {
+      const body = await call({ op: "getSearch", state: stateCode, bill: billNumber, year: "1" });
+      const results = (body.searchresult ?? {}) as Record<string, unknown>;
+      return Object.entries(results)
+        .filter(([k]) => k !== "summary")
+        .map(([, v]) => v as LSSearchResult)
+        .filter((r) => r && typeof r.bill_id === "number")
+        .sort((a, b) => (b.last_action_date ?? "").localeCompare(a.last_action_date ?? ""));
     },
   };
 }

@@ -26,6 +26,7 @@ const lsBill = (bill_id: number, number: string, title: string, state = "OH"): L
 function fakeLegiscan(lists: Record<string, LSMasterEntry[] | Error>, full: Record<number, LSBill>) {
   const lookups: number[] = [];
   const client: LegiscanClient = {
+    findBill: async () => [],
     async masterList(code) {
       const l = lists[code] ?? [];
       if (l instanceof Error) throw l;
