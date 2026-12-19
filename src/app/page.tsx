@@ -27,7 +27,7 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
     return s ? `/?${s}` : "/";
   };
   const db = getDb();
-  const [{ rows, total, newThisWeek }, states, years] = await Promise.all([listBills(db, f), listStates(db), listYears(db)]);
+  const [{ rows, total, newThisWeek, favorites }, states, years] = await Promise.all([listBills(db, f), listStates(db), listYears(db)]);
   const page = f.page ?? 1;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const pageHref = (p: number) => {
@@ -36,7 +36,7 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
     q.set("page", String(p));
     return `/?${q}`;
   };
-  const filtered = Boolean(f.state || f.year || f.q || f.introducedFrom || f.introducedTo || f.showHidden || f.newOnly);
+  const filtered = Boolean(f.state || f.year || f.q || f.introducedFrom || f.introducedTo || f.showHidden || f.newOnly || f.favoritesOnly);
 
   return (
     <>
@@ -44,11 +44,18 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
       <main className="mx-auto max-w-6xl px-6 py-8">
         <div className="flex flex-wrap items-baseline justify-between gap-4">
           <h1 className="font-serif text-3xl font-semibold tracking-tight">Bills</h1>
-          {newThisWeek > 0 && !f.newOnly && (
-            <Link href="/?new=1" className="rounded bg-brand-red px-2.5 py-1 text-sm font-semibold text-white hover:bg-brand-red/90">
-              {newThisWeek} new this week
-            </Link>
-          )}
+          <div className="flex flex-wrap items-center gap-3">
+            {favorites > 0 && !f.favoritesOnly && (
+              <Link href="/?fav=1&all=1" className="rounded border border-amber-500 bg-amber-50 px-2.5 py-1 text-sm font-semibold text-amber-800 hover:bg-amber-100">
+                <span aria-hidden="true">★</span> {favorites} {favorites === 1 ? "favorite" : "favorites"}
+              </Link>
+            )}
+            {newThisWeek > 0 && !f.newOnly && (
+              <Link href="/?new=1" className="rounded bg-brand-red px-2.5 py-1 text-sm font-semibold text-white hover:bg-brand-red/90">
+                {newThisWeek} new this week
+              </Link>
+            )}
+          </div>
         </div>
 
         <form className="mt-6 flex flex-wrap items-end gap-3 text-sm" role="search">
@@ -81,6 +88,7 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
           </label>
           <div className="flex flex-col gap-1.5 py-0.5">
             <label className="flex items-center gap-2"><input type="checkbox" name="new" value="1" defaultChecked={f.newOnly} /> New this week only</label>
+            <label className="flex items-center gap-2"><input type="checkbox" name="fav" value="1" defaultChecked={f.favoritesOnly} /> Favorites only</label>
             <label className="flex items-center gap-2"><input type="checkbox" name="hidden" value="1" defaultChecked={f.showHidden} /> Include hidden bills</label>
           </div>
           <button className="rounded bg-ink px-3 py-1.5 font-medium text-white hover:bg-ink/85">Filter</button>
@@ -119,6 +127,7 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
                     {stateCode(b.jurisdiction)}
                   </span>
                   <span className="text-sm font-semibold">
+                    {b.favorite && <span className="mr-1 text-amber-500" title="Favorite" aria-label="Favorite">★</span>}
                     {b.identifier}
                     {b.source !== "openstates" && (
                       <span className="block text-xs font-normal text-slate">{b.source === "legiscan" ? "via LegiScan" : "from state site"}</span>

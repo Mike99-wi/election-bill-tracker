@@ -26,7 +26,7 @@ export type LSBill = {
   session?: { year_start?: number; year_end?: number; session_name?: string };
   committee?: { name?: string } | [] | null;
   history?: { date: string; action: string; chamber?: string }[];
-  sponsors?: { name: string; sponsor_type_id?: number; sponsor_order?: number }[];
+  sponsors?: { name: string; sponsor_type_id?: number; sponsor_order?: number; party?: string }[];
   texts?: { date?: string; state_link?: string; url?: string }[];
 };
 

@@ -13,7 +13,11 @@ import {
 
 export const termType = pgEnum("term_type", ["include", "exclude", "subject"]);
 
-export type Sponsor = { name: string; primary: boolean };
+/** party: as the source gives it ("Republican", "Democratic", "R"...), when known. */
+export type Sponsor = { name: string; primary: boolean; party?: string };
+
+/** One step in a bill's history. chamber: "upper", "lower" or a body's name, when known. */
+export type BillAction = { date: string; description: string; chamber?: string };
 
 export const bills = pgTable("bills", {
   id: text("id").primaryKey(),
@@ -41,6 +45,10 @@ export const bills = pgTable("bills", {
   hidden: boolean("hidden").notNull().default(false),
   /** Where the record came from: openstates, legiscan (backup for every state) or web (Firecrawl backup for target states). */
   source: text("source").notNull().default("openstates"),
+  /** Full action history, oldest first. Null until it has been loaded for this bill. */
+  actions: jsonb("actions").$type<BillAction[]>(),
+  /** Starred by the team to keep an eye on. */
+  favorite: boolean("favorite").notNull().default(false),
 });
 
 export const filterTerms = pgTable(

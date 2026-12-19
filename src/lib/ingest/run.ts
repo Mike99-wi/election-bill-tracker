@@ -107,6 +107,7 @@ export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
             title: bill.title,
             abstract: bill.abstract,
             sponsors: bill.sponsors,
+            actions: bill.actions,
             introducedDate: bill.introducedDate,
             latestAction: bill.latestAction,
             latestActionDate: bill.latestActionDate,
@@ -123,6 +124,7 @@ export async function runIngest(deps: IngestDeps): Promise<IngestSummary> {
                 firstSeenAt: new Date(Math.min(...absorbed.map((b) => b.firstSeenAt.getTime()))),
                 backfilled: absorbed.every((b) => b.backfilled),
                 hidden: absorbed.some((b) => b.hidden),
+                favorite: absorbed.some((b) => b.favorite),
                 hearingDate: absorbed.find((b) => b.hearingDate)?.hearingDate ?? null,
               }
             : null;

@@ -162,6 +162,13 @@
       "when": 1797287006870,
       "tag": "0022_recheck_legistar_boards",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797700316515,
+      "tag": "0023_bill_actions_favorites",
+      "breakpoints": true
     }
   ]
 }

@@ -24,6 +24,24 @@ export type OpenStatesClient = {
   billsSince(jurisdiction: string, since: Date, opts?: BillsSinceOptions): AsyncGenerator<OSBill>;
 };
 
+/**
+ * One bill's sponsors (with party) and action history, for a bill page.
+ * A single attempt with a short timeout: the page shouldn't wait on retries.
+ */
+export async function fetchBillDetails(
+  id: string,
+  opts: { apiKey: string; fetch?: Fetcher; timeoutMs?: number },
+): Promise<Pick<OSBill, "sponsorships" | "actions">> {
+  const params = new URLSearchParams();
+  for (const inc of ["sponsorships", "actions"]) params.append("include", inc);
+  const res = await (opts.fetch ?? fetch)(`https://v3.openstates.org/bills/${id}?${params}`, {
+    headers: { "X-API-KEY": opts.apiKey, Accept: "application/json" },
+    signal: AbortSignal.timeout(opts.timeoutMs ?? 8000),
+  });
+  if (!res.ok) throw new OpenStatesError(`Open States ${res.status}`, res.status);
+  return (await res.json()) as OSBill;
+}
+
 /** Open States free keys allow 10 requests a minute, so stay just under that. */
 export const MIN_INTERVAL_MS = 6500;
 const RATE_LIMIT_BACKOFF_MS = 15_000;

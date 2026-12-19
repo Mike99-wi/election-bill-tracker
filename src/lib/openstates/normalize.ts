@@ -17,6 +17,24 @@ function latestTextUrl(versions: OSBill["versions"]): string | null {
   return sorted.at(-1)?.links?.[0]?.url ?? null;
 }
 
+export function sponsorsOf(raw: Pick<OSBill, "sponsorships">): NormalizedBill["sponsors"] {
+  return (raw.sponsorships ?? []).map((s) => {
+    const party = blankToNull(s.person?.party ?? undefined);
+    return { name: s.name, primary: !!s.primary, ...(party ? { party } : {}) };
+  });
+}
+
+export function actionsOf(raw: Pick<OSBill, "actions">): NormalizedBill["actions"] {
+  return [...(raw.actions ?? [])]
+    .filter((a) => a.date && a.description?.trim())
+    .map((a) => {
+      const chamber = blankToNull(a.organization?.classification === "legislature" ? undefined : (a.organization?.classification ?? a.organization?.name));
+      return { date: a.date.slice(0, 10), description: a.description.trim(), ...(chamber ? { chamber } : {}) };
+    })
+    // Stable: same-day actions keep the order Open States lists them in.
+    .sort((x, y) => x.date.localeCompare(y.date));
+}
+
 export function normalizeBill(raw: OSBill): NormalizedBill {
   return {
     id: raw.id,
@@ -26,7 +44,8 @@ export function normalizeBill(raw: OSBill): NormalizedBill {
     title: raw.title,
     abstract: blankToNull(raw.abstracts?.[0]?.abstract),
     subjects: raw.subject ?? [],
-    sponsors: (raw.sponsorships ?? []).map((s) => ({ name: s.name, primary: !!s.primary })),
+    sponsors: sponsorsOf(raw),
+    actions: actionsOf(raw),
     introducedDate: blankToNull(raw.first_action_date)?.slice(0, 10) ?? raw.created_at.slice(0, 10),
     latestAction: blankToNull(raw.latest_action_description),
     latestActionDate: blankToNull(raw.latest_action_date)?.slice(0, 10) ?? null,

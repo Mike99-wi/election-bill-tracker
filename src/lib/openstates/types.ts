@@ -14,12 +14,13 @@ export type OSBill = {
   latest_action_date?: string;
   latest_action_description?: string;
   abstracts?: { abstract: string; note?: string }[];
-  sponsorships?: { name: string; primary: boolean; classification?: string }[];
+  sponsorships?: { name: string; primary: boolean; classification?: string; person?: { name?: string; party?: string | null } | null }[];
   sources?: { url: string; note?: string }[];
   versions?: { note?: string; date?: string; links: OSLink[] }[];
   actions?: {
     description: string;
     date: string;
+    organization?: { name?: string; classification?: string } | null;
     related_entities?: { name: string; entity_type?: string }[];
   }[];
 };
@@ -32,7 +33,8 @@ export type NormalizedBill = {
   title: string;
   abstract: string | null;
   subjects: string[];
-  sponsors: { name: string; primary: boolean }[];
+  sponsors: { name: string; primary: boolean; party?: string }[];
+  actions: { date: string; description: string; chamber?: string }[];
   introducedDate: string; // YYYY-MM-DD
   latestAction: string | null;
   latestActionDate: string | null;

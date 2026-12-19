@@ -15,3 +15,7 @@ export async function setHearingDate(db: DB, id: string, date: string | null) {
 export async function setHidden(db: DB, id: string, hidden: boolean) {
   await update(db, id, { hidden });
 }
+
+export async function setFavorite(db: DB, id: string, favorite: boolean) {
+  await update(db, id, { favorite });
+}

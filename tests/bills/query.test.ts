@@ -58,8 +58,8 @@ describe("listBills", () => {
     expect(await getBill(db, "missing")).toBeNull();
   });
   it("filtersFromParams parses and ignores junk", () => {
-    expect(filtersFromParams({ state: "Ohio", hidden: "1", new: "1", from: "bad", to: "2027-01-02", page: "-3", year: "2026" })).toEqual({
-      state: "Ohio", showHidden: true, newOnly: true, introducedFrom: undefined, introducedTo: "2027-01-02", q: undefined, page: 1, year: 2026,
+    expect(filtersFromParams({ state: "Ohio", hidden: "1", new: "1", fav: "1", from: "bad", to: "2027-01-02", page: "-3", year: "2026" })).toEqual({
+      state: "Ohio", showHidden: true, newOnly: true, favoritesOnly: true, introducedFrom: undefined, introducedTo: "2027-01-02", q: undefined, page: 1, year: 2026,
     });
     expect(filtersFromParams({ year: "abc" }).year).toBeUndefined();
   });

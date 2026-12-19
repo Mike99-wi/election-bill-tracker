@@ -21,7 +21,12 @@ export function normalizeLegiscanBill(b: LSBill, today: string) {
     abstract: description && description !== b.title.trim() ? description : null,
     sponsors: [...(b.sponsors ?? [])]
       .sort((x, y) => (x.sponsor_order ?? 0) - (y.sponsor_order ?? 0))
-      .map((p) => ({ name: p.name, primary: p.sponsor_type_id === 1 })),
+      .map((p) => ({ name: p.name, primary: p.sponsor_type_id === 1, ...(p.party?.trim() ? { party: p.party.trim() } : {}) })),
+    actions: history.map((h) => ({
+      date: h.date.slice(0, 10),
+      description: h.action,
+      ...(h.chamber === "H" ? { chamber: "lower" } : h.chamber === "S" ? { chamber: "upper" } : {}),
+    })),
     introducedDate: day(first?.date) ?? day(b.status_date) ?? today,
     latestAction: last?.action ?? null,
     latestActionDate: day(last?.date),

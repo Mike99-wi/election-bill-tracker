@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db/client";
-import { setHearingDate, setHidden } from "@/lib/bills/update";
+import { setFavorite, setHearingDate, setHidden } from "@/lib/bills/update";
 import { setNoticeHidden } from "@/lib/notices/update";
 
 export type SaveState = { ok: boolean; message: string } | null;
@@ -34,6 +34,18 @@ export async function toggleHidden(_prev: SaveState, formData: FormData): Promis
   }
   refresh(billId);
   return { ok: true, message: hide ? "Hidden from the bill list." : "Back on the bill list." };
+}
+
+export async function toggleFavorite(_prev: SaveState, formData: FormData): Promise<SaveState> {
+  const billId = String(formData.get("billId") ?? "");
+  const favorite = formData.get("favorite") === "true";
+  try {
+    await setFavorite(getDb(), billId, favorite);
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+  refresh(billId);
+  return { ok: true, message: favorite ? "Added to favorites." : "Removed from favorites." };
 }
 
 export async function toggleNoticeHidden(formData: FormData) {

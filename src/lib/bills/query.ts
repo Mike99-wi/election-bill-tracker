@@ -8,6 +8,8 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 export type BillFilters = {
   state?: string;
   showHidden?: boolean;
+  /** Only bills the team starred. */
+  favoritesOnly?: boolean;
   /** Only bills first found in the last 7 days (not first-load bills). */
   newOnly?: boolean;
   introducedFrom?: string;
@@ -37,6 +39,7 @@ export function filtersFromParams(p: Record<string, string | string[] | undefine
   return {
     state: one("state"),
     showHidden: one("hidden") === "1",
+    favoritesOnly: one("fav") === "1",
     newOnly: one("new") === "1",
     introducedFrom: date(one("from")),
     introducedTo: date(one("to")),
@@ -52,6 +55,7 @@ const newThisWeekCond = (now: Date) =>
 export async function listBills(db: DB, f: BillFilters, now: Date = new Date()) {
   const conds: SQL[] = [];
   if (!f.showHidden) conds.push(eq(bills.hidden, false));
+  if (f.favoritesOnly) conds.push(eq(bills.favorite, true));
   if (f.newOnly) conds.push(newThisWeekCond(now));
   if (f.state) conds.push(eq(bills.jurisdiction, f.state));
   if (f.introducedFrom) conds.push(gte(bills.introducedDate, f.introducedFrom));
@@ -73,7 +77,8 @@ export async function listBills(db: DB, f: BillFilters, now: Date = new Date()) 
     .offset((page - 1) * PAGE_SIZE);
   const [{ total }] = await db.select({ total: count() }).from(bills).where(where);
   const [{ newThisWeek }] = await db.select({ newThisWeek: count() }).from(bills).where(newThisWeekCond(now));
-  return { rows, total, newThisWeek };
+  const [{ favorites }] = await db.select({ favorites: count() }).from(bills).where(eq(bills.favorite, true));
+  return { rows, total, newThisWeek, favorites };
 }
 
 export async function getBill(db: DB, id: string) {
