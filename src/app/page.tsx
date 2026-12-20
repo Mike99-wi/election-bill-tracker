@@ -3,6 +3,7 @@ import { getDb } from "@/db/client";
 import { listBills, listStates, listYears, filtersFromParams, currentSessionStart, PAGE_SIZE } from "@/lib/bills/query";
 import { Header } from "@/components/Header";
 import { stateCode } from "@/lib/states";
+import { sponsorLabel } from "@/lib/bills/present";
 
 export const dynamic = "force-dynamic";
 
@@ -133,7 +134,15 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
                       <span className="block text-xs font-normal text-slate">{b.source === "legiscan" ? "via LegiScan" : "from state site"}</span>
                     )}
                   </span>
-                  <span className="col-span-2 font-serif text-[15px] leading-snug sm:col-span-1">{b.title}</span>
+                  <span className="col-span-2 font-serif text-[15px] leading-snug sm:col-span-1">
+                    {b.title}
+                    {b.sponsors.length > 0 && (
+                      <span className="mt-0.5 block font-sans text-xs text-slate">
+                        {sponsorLabel(b.sponsors.find((s) => s.primary) ?? b.sponsors[0])}
+                        {b.sponsors.length > 1 && ` + ${b.sponsors.length - 1} more`}
+                      </span>
+                    )}
+                  </span>
                   <span className="hidden text-sm text-slate sm:block">{fmtDate(b.introducedDate)}</span>
                   <span className="col-start-2 justify-self-start text-sm sm:col-start-auto sm:justify-self-end">
                     {b.hearingDate ? <span className="font-medium text-st-testify">Hearing {fmtDate(b.hearingDate).replace(/, \d{4}$/, "")}</span> : b.hidden ? <span className="text-slate">Hidden</span> : null}
