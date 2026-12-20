@@ -40,11 +40,16 @@ export function legiscanDetails(client: LegiscanClient, today: () => string = ()
     const code = stateCode(bill.jurisdiction);
     if (!code) return null;
     const key = identifierKey(bill.identifier);
-    const hits = (await client.findBill(code, bill.identifier.replace(/\s+/g, ""))).filter((h) => identifierKey(h.bill_number) === key);
+    const found = await client.findBill(code, bill.identifier.replace(/\s+/g, ""));
+    const hits = found.filter((h) => identifierKey(h.bill_number) === key);
+    if (!hits.length) console.warn(`LegiScan has no ${code} ${bill.identifier} yet (search returned ${found.length}: ${found.slice(0, 3).map((h) => h.bill_number).join(", ")})`);
     for (const hit of hits.slice(0, 2)) {
       const ls = await client.getBill(hit.bill_id);
       const n = normalizeLegiscanBill(ls, today());
-      if (!sameBill(bill, { ...n, jurisdiction: bill.jurisdiction })) continue;
+      if (!sameBill(bill, { ...n, jurisdiction: bill.jurisdiction })) {
+        console.warn(`LegiScan ${code} ${hit.bill_number} (introduced ${n.introducedDate}) isn't ${bill.identifier} of ${bill.introducedDate}`);
+        continue;
+      }
       return { actions: n.actions, sponsors: n.sponsors, summary: n.abstract };
     }
     return null;
