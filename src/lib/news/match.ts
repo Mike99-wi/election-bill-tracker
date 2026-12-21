@@ -55,3 +55,40 @@ export function classifyStory(title: string, snippet: string | null): { topics: 
 export function dedupeKey(title: string, outlet: string | null): string {
   return `${title} ${outlet ?? ""}`.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 300);
 }
+
+const US_STATES = [
+  "Alabama", "Alaska", "Arizona", "Arkansas", "California", "Colorado", "Connecticut", "Delaware", "Florida", "Georgia",
+  "Hawaii", "Idaho", "Illinois", "Indiana", "Iowa", "Kansas", "Kentucky", "Louisiana", "Maine", "Maryland",
+  "Massachusetts", "Michigan", "Minnesota", "Mississippi", "Missouri", "Montana", "Nebraska", "Nevada", "New Hampshire",
+  "New Jersey", "New Mexico", "New York", "North Carolina", "North Dakota", "Oklahoma", "Oregon", "Pennsylvania",
+  "Rhode Island", "South Carolina", "South Dakota", "Tennessee", "Utah", "Vermont", "Virginia", "West Virginia",
+  "Wisconsin", "Wyoming", "Texas", "Ohio",
+  // "Washington" is left out: it is far more often the capital or a newspaper.
+];
+
+const mentions = (text: string, name: string) => new RegExp(`\\b${name.replace(/ /g, "\\s+")}\\b`, "i").test(text);
+
+/**
+ * Whether a story is about the feed's state. Search engines drift: a statewide Bing search returns
+ * stories from Delaware, Fiji or India, and a county search can return another state's news.
+ * A story that names another state but not this one (or one of its places) is dropped; for searches
+ * that drift most, the story must name the state or one of its places.
+ */
+export function aboutState(opts: { state: string; places: string[]; mustName: boolean }, title: string, snippet?: string | null): boolean {
+  let text = `${title} ${snippet ?? ""}`;
+  const own = mentions(text, opts.state) || opts.places.some((p) => mentions(text, p));
+  if (own) return true;
+  if (opts.mustName) return false;
+  // Take the state's own place names out first, so "Delaware County" isn't read as Delaware.
+  for (const p of opts.places) text = text.replace(new RegExp(p.replace(/ /g, "\\s+"), "gi"), " ");
+  // "West Virginia" contains "Virginia", "North Carolina" contains "Carolina": check the long names first.
+  const others = US_STATES.filter((s) => s !== opts.state).sort((a, b) => b.length - a.length);
+  for (const s of others) {
+    if (mentions(text, s)) {
+      // "Virginia" inside "West Virginia" when the feed is West Virginia's is not another state.
+      if (opts.state.includes(s) && mentions(text, opts.state)) continue;
+      return false;
+    }
+  }
+  return true;
+}

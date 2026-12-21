@@ -87,3 +87,24 @@ describe("runNewsCheck", () => {
     expect(newCount).toBe(1);
   });
 });
+
+describe("aboutState", () => {
+  it("drops stories from other states and countries when the search drifts", async () => {
+    const { aboutState } = await import("@/lib/news/match");
+    const wi = { state: "Wisconsin", places: ["Milwaukee", "Dane County"], mustName: true };
+    expect(aboutState(wi, "House Dems eye same-day voter registration", "Democrats in the Delaware House have proposed")).toBe(false);
+    expect(aboutState(wi, "UP CEO inspects voter registration drive in Meerut")).toBe(false);
+    expect(aboutState(wi, "Wisconsin Elections Commission finds probable cause")).toBe(true);
+    expect(aboutState(wi, "Milwaukee election officials train poll workers")).toBe(true);
+  });
+  it("keeps county stories that don't name the state, but not ones about another state", async () => {
+    const { aboutState } = await import("@/lib/news/match");
+    const berks = { state: "Pennsylvania", places: ["Berks County"], mustName: false };
+    expect(aboutState(berks, "Michigan voters approve ballot initiative; lawsuit filed")).toBe(false);
+    expect(aboutState(berks, "County election board certifies the vote")).toBe(true);
+    const delco = { state: "Pennsylvania", places: ["Delaware County"], mustName: false };
+    expect(aboutState(delco, "Delaware County election board meets")).toBe(true);
+    const ohio = { state: "Ohio", places: ["Franklin County"], mustName: false };
+    expect(aboutState(ohio, "Remaining three Lucas County Board of Elections members resign")).toBe(true);
+  });
+});

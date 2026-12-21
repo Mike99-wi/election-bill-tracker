@@ -289,11 +289,11 @@ export async function removeNewsFeedAction(fd: FormData) {
 
 export async function checkNewsNowAction(_: ActionState, fd: FormData): Promise<ActionState> {
   await requireAdmin();
-  const { runNewsCheck } = await import("@/lib/news/run");
+  const { runNewsCheck, NEWS_SPACING_MS } = await import("@/lib/news/run");
   const { readFeed } = await import("@/lib/news/fetchers");
   const id = Number(fd.get("feedId"));
   try {
-    const r = await runNewsCheck({ db: getDb(), read: (feed) => readFeed(feed), feedIds: id ? [id] : undefined });
+    const r = await runNewsCheck({ db: getDb(), read: (feed) => readFeed(feed), spacingMs: NEWS_SPACING_MS, feedIds: id ? [id] : undefined });
     revalidatePath("/news");
     const parts = [`Read ${r.checked} feed${r.checked === 1 ? "" : "s"}, ${r.added} new ${r.added === 1 ? "story" : "stories"}.`];
     if (r.failed.length) parts.push(`${r.failed.length} failed: ${r.failed.slice(0, 3).map((f) => `${f.feed}: ${f.error}`).join("; ")}`);

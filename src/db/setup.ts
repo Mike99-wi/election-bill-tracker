@@ -8,7 +8,7 @@ import { getDb } from "./client";
 import { sql } from "drizzle-orm";
 import { rescanBills } from "../lib/ingest/rescan";
 import { seedIfEmpty, seedMeetingSourcesIfEmpty, seedNoticeSourcesIfEmpty, seedBillPagesIfEmpty, seedNewsFeedsIfEmpty } from "./seed";
-import { runNewsCheck } from "../lib/news/run";
+import { runNewsCheck, NEWS_SPACING_MS, recheckStoredNews } from "../lib/news/run";
 import { readFeed } from "../lib/news/fetchers";
 
 async function main() {
@@ -22,10 +22,23 @@ async function main() {
   const sources = await seedMeetingSourcesIfEmpty(db);
   const noticePages = await seedNoticeSourcesIfEmpty(db);
   const billPagesAdded = await seedBillPagesIfEmpty(db);
-  if (await seedNewsFeedsIfEmpty(db)) {
+  const newsSeeded = await seedNewsFeedsIfEmpty(db);
+  if (newsSeeded) {
     // First fill of Local News, so the page isn't empty until the first daily check.
-    const r = await runNewsCheck({ db, read: (feed) => readFeed(feed), budgetMs: 180_000 });
+    const r = await runNewsCheck({ db, read: (feed) => readFeed(feed), spacingMs: NEWS_SPACING_MS, budgetMs: 180_000 });
     console.log(`Local News: ${r.checked} feeds read, ${r.added} stories added, ${r.failed.length} failed.`);
+    for (const f of r.failed) console.log(`  ${f.feed}: ${f.error}`);
+  }
+  // One-time: fix the statewide Bing searches, drop stored stories about other states, and refill.
+  const newsTask = "news-2026-12-21-state-filter";
+  const newsDone = await db.execute(sql`select 1 from maintenance_tasks where name = ${newsTask}`);
+  if (newsSeeded) {
+    await db.execute(sql`insert into maintenance_tasks (name) values (${newsTask}) on conflict do nothing`);
+  } else if (!(newsDone as unknown as { rows: unknown[] }).rows.length) {
+    const removed = await recheckStoredNews(db);
+    const r = await runNewsCheck({ db, read: (feed) => readFeed(feed), spacingMs: NEWS_SPACING_MS, budgetMs: 200_000 });
+    await db.execute(sql`insert into maintenance_tasks (name) values (${newsTask}) on conflict do nothing`);
+    console.log(`Local News re-check: ${removed} off-state stories removed; ${r.checked} feeds read, ${r.added} added, ${r.failed.length} failed, ${r.skipped} left for later.`);
     for (const f of r.failed) console.log(`  ${f.feed}: ${f.error}`);
   }
   // One-time: re-apply the bill matching rules of 2026-12-14 (broad words in titles only) to stored bills.

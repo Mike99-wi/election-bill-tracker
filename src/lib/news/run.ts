@@ -2,13 +2,16 @@ import { and, asc, eq, lt, sql } from "drizzle-orm";
 import { newsFeeds, newsItems, type NewsFeed } from "@/db/schema";
 import type { DB } from "@/db/types";
 import type { FeedEntry } from "./feed";
-import { classifyStory, dedupeKey } from "./match";
-import { COUNTY_FEEDS, NEWS_KINDS } from "./sources";
+import { aboutState, classifyStory, dedupeKey } from "./match";
+import { COUNTY_FEEDS, NEWS_KINDS, bingQuery, oldBingQuery } from "./sources";
 
 export type NewsRunSummary = { checked: number; added: number; failed: { feed: string; error: string }[]; skipped: number };
 
 const MAX_AGE_MS = 14 * 86_400_000;
 const KEEP_MS = 90 * 86_400_000;
+
+/** Gaps between requests to one site that keep the free searches from refusing us. */
+export const NEWS_SPACING_MS = { google: 2500, bing: 1000, reddit: 4000, bluesky: 500 } as const;
 
 export const feedLabel = (f: Pick<NewsFeed, "state" | "place" | "kind">) =>
   `${f.place ? `${f.place}, ` : ""}${f.state} (${NEWS_KINDS.find((k) => k.key === f.kind)?.label ?? f.kind})`;
@@ -25,6 +28,9 @@ export async function runNewsCheck(deps: {
   now?: () => Date;
   budgetMs?: number;
   feedIds?: number[];
+  /** Pause between two requests to the same site, so Google and Reddit don't refuse a burst. */
+  spacingMs?: Partial<Record<NewsFeed["kind"], number>>;
+  sleep?: (ms: number) => Promise<void>;
 }): Promise<NewsRunSummary> {
   const { db, read } = deps;
   const now = deps.now ?? (() => new Date());
@@ -34,11 +40,23 @@ export async function runNewsCheck(deps: {
   let feeds = await db.select().from(newsFeeds).where(eq(newsFeeds.active, true)).orderBy(sql`${newsFeeds.lastCheckedAt} asc nulls first`, asc(newsFeeds.id));
   if (deps.feedIds) feeds = (await db.select().from(newsFeeds)).filter((f) => deps.feedIds!.includes(f.id));
 
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const lastHit = new Map<string, number>();
   for (const feed of feeds) {
     if (now().getTime() - started > budget) {
       summary.skipped++;
       continue;
     }
+    const gap = deps.spacingMs?.[feed.kind] ?? 0;
+    const last = lastHit.get(feed.kind);
+    if (gap && last !== undefined) {
+      const wait = last + gap - Date.now();
+      if (wait > 0) await sleep(wait);
+    }
+    lastHit.set(feed.kind, Date.now());
+    const places = feed.place ? [feed.place] : COUNTY_FEEDS.filter((c) => c.state === feed.state).map((c) => c.place);
+    // Statewide Bing, Reddit and Bluesky searches drift the most; Google honors the quoted state name.
+    const mustName = !feed.place && feed.kind !== "google" && feed.kind !== "rss";
     const social = NEWS_KINDS.find((k) => k.key === feed.kind)?.social ?? false;
     try {
       const entries = await read(feed);
@@ -47,6 +65,7 @@ export async function runNewsCheck(deps: {
         if (e.publishedAt && now().getTime() - e.publishedAt.getTime() > MAX_AGE_MS) continue;
         const c = classifyStory(e.title, e.snippet);
         if (!c) continue;
+        if (!aboutState({ state: feed.state, places, mustName }, e.title, e.snippet)) continue;
         const rows = await db
           .insert(newsItems)
           .values({
@@ -81,4 +100,31 @@ export async function runNewsCheck(deps: {
   // Keep three months; favorites stay.
   await db.delete(newsItems).where(and(lt(newsItems.firstSeenAt, new Date(now().getTime() - KEEP_MS)), eq(newsItems.favorite, false)));
   return summary;
+}
+
+/**
+ * Applies the state check to stories already stored (favorites stay), and moves statewide Bing
+ * feeds still on the first query to the fixed one. Returns how many stories were removed.
+ */
+export async function recheckStoredNews(db: DB): Promise<number> {
+  const feeds = await db.select().from(newsFeeds);
+  for (const f of feeds) {
+    if (f.kind === "bing" && !f.place && f.query === oldBingQuery(f.state)) {
+      await db.update(newsFeeds).set({ query: bingQuery(f.state) }).where(eq(newsFeeds.id, f.id));
+    }
+  }
+  const byId = new Map(feeds.map((f) => [f.id, f]));
+  const items = await db.select().from(newsItems).where(eq(newsItems.favorite, false));
+  let removed = 0;
+  for (const it of items) {
+    const feed = it.feedId ? byId.get(it.feedId) : undefined;
+    const place = feed?.place ?? null;
+    const places = place ? [place] : COUNTY_FEEDS.filter((c) => c.state === it.state).map((c) => c.place);
+    const mustName = !place && !!feed && feed.kind !== "google" && feed.kind !== "rss";
+    if (!aboutState({ state: it.state, places, mustName }, it.title, it.snippet)) {
+      await db.delete(newsItems).where(eq(newsItems.id, it.id));
+      removed++;
+    }
+  }
+  return removed;
 }

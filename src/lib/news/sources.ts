@@ -43,11 +43,16 @@ const SUBREDDITS: Record<string, string> = {
   Arizona: "arizona", Nevada: "Nevada", Ohio: "Ohio", Iowa: "Iowa", Alaska: "alaska",
 };
 
+/** Bing reads a bare OR across the whole query, so the state name is quoted and the rest grouped. */
+export const bingQuery = (state: string) => `"${state}" (election officials OR "election administration" OR "voter registration" OR "poll workers")`;
+/** The first Bing query, which pulled in stories from anywhere. */
+export const oldBingQuery = (state: string) => `${state} election officials OR "election administration" OR "voter registration" OR "poll workers"`;
+
 export function startingNewsFeeds(): NewsFeedSeed[] {
   const out: NewsFeedSeed[] = [];
   for (const state of TARGET_STATES) {
     out.push({ state, place: null, kind: "google", query: `"${state}" ("election officials" OR "election administration" OR "elections commission" OR "board of elections" OR "county clerk" OR "secretary of state" OR "voter rolls" OR "poll workers") -results` });
-    out.push({ state, place: null, kind: "bing", query: `${state} election officials OR "election administration" OR "voter registration" OR "poll workers"` });
+    out.push({ state, place: null, kind: "bing", query: bingQuery(state) });
     out.push({ state, place: null, kind: "reddit", query: `${SUBREDDITS[state]}|election OR ballot OR voter OR clerk` });
     out.push({ state, place: null, kind: "bluesky", query: `${state} election administration` });
   }
