@@ -49,7 +49,7 @@ export function filtersFromParams(p: Record<string, string | string[] | undefine
   };
 }
 
-const newThisWeekCond = (now: Date) =>
+export const newThisWeekCond = (now: Date) =>
   and(eq(bills.hidden, false), eq(bills.backfilled, false), gte(bills.firstSeenAt, new Date(now.getTime() - WEEK_MS)))!;
 
 export async function listBills(db: DB, f: BillFilters, now: Date = new Date()) {
