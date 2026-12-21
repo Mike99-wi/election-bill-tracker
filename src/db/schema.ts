@@ -11,7 +11,7 @@ import {
   unique,
 } from "drizzle-orm/pg-core";
 
-export const termType = pgEnum("term_type", ["include", "exclude", "subject"]);
+export const termType = pgEnum("term_type", ["include", "exclude", "subject", "priority"]);
 
 /** party: as the source gives it ("Republican", "Democratic", "R"...), when known. */
 export type Sponsor = { name: string; primary: boolean; party?: string };

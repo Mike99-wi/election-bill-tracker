@@ -4,6 +4,7 @@ import { listBills, listStates, listYears, filtersFromParams, currentSessionStar
 import { Header } from "@/components/Header";
 import { stateCode } from "@/lib/states";
 import { sponsorLabel } from "@/lib/bills/present";
+import { isPriorityBill } from "@/lib/filter/match";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,7 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
     return s ? `/?${s}` : "/";
   };
   const db = getDb();
-  const [{ rows, total, newThisWeek, favorites }, states, years] = await Promise.all([listBills(db, f), listStates(db), listYears(db)]);
+  const [{ rows, total, newThisWeek, favorites, priority }, states, years] = await Promise.all([listBills(db, f), listStates(db), listYears(db)]);
   const page = f.page ?? 1;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const pageHref = (p: number) => {
@@ -135,6 +136,9 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
                     )}
                   </span>
                   <span className="col-span-2 font-serif text-[15px] leading-snug sm:col-span-1">
+                    {isPriorityBill(b, priority) && (
+                      <span className="mr-2 inline-block rounded bg-brand-red px-1.5 py-px align-[2px] font-sans text-[11px] font-semibold uppercase tracking-wide text-white" title="Priority topic: shown at the top of the list">Priority</span>
+                    )}
                     {b.title}
                     {b.sponsors.length > 0 && (
                       <span className="mt-0.5 block font-sans text-xs text-slate">

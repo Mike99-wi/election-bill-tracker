@@ -38,8 +38,10 @@ describe("loadFilterTerms", () => {
       { term: "ballot", type: "include" },
       { term: "elect to receive", type: "exclude" },
       { term: "Elections", type: "subject" },
+      { term: "ranked choice", type: "priority" },
     ]);
-    expect(await loadFilterTerms(db)).toEqual({ include: ["ballot"], exclude: ["elect to receive"], subjects: ["Elections"] });
+    // Priority topics are tracked as keywords too.
+    expect(await loadFilterTerms(db)).toEqual({ include: ["ballot", "ranked choice"], exclude: ["elect to receive"], subjects: ["Elections"], priority: ["ranked choice"] });
   });
 });
 

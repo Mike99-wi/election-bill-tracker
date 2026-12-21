@@ -1,0 +1,1 @@
+ALTER TYPE "public"."term_type" ADD VALUE 'priority';

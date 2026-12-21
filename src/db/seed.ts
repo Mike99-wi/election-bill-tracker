@@ -17,6 +17,17 @@ export const STARTING_EXCLUDE_TERMS = [
 export const STARTING_SUBJECTS = ["Elections"];
 
 /** Adds the starting keyword lists only if there are no terms yet, so edits made in Settings stick. */
+/** Topics Mike asked to see first (Dec 2026). */
+export const STARTING_PRIORITY_TERMS = ["national popular vote", "popular vote compact", "ranked choice", "instant runoff"];
+
+/** Adds the starting priority topics once, for a database seeded before the list existed. */
+export async function seedPriorityTerms(db: DB) {
+  await db
+    .insert(filterTerms)
+    .values(STARTING_PRIORITY_TERMS.map((term) => ({ term, type: "priority" as const, addedBy: "seed" })))
+    .onConflictDoNothing();
+}
+
 export async function seedIfEmpty(db: DB): Promise<boolean> {
   const [{ n }] = await db.select({ n: count() }).from(filterTerms);
   if (n > 0) return false;
@@ -24,6 +35,7 @@ export async function seedIfEmpty(db: DB): Promise<boolean> {
     ...STARTING_INCLUDE_TERMS.map((term) => ({ term, type: "include" as const, addedBy: "seed" })),
     ...STARTING_EXCLUDE_TERMS.map((term) => ({ term, type: "exclude" as const, addedBy: "seed" })),
     ...STARTING_SUBJECTS.map((term) => ({ term, type: "subject" as const, addedBy: "seed" })),
+    ...STARTING_PRIORITY_TERMS.map((term) => ({ term, type: "priority" as const, addedBy: "seed" })),
   ]);
   return true;
 }

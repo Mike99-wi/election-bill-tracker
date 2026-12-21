@@ -7,7 +7,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { getDb } from "./client";
 import { sql } from "drizzle-orm";
 import { rescanBills } from "../lib/ingest/rescan";
-import { seedIfEmpty, seedMeetingSourcesIfEmpty, seedNoticeSourcesIfEmpty, seedBillPagesIfEmpty, seedNewsFeedsIfEmpty, seedNewsOutletsIfEmpty } from "./seed";
+import { seedIfEmpty, seedMeetingSourcesIfEmpty, seedNoticeSourcesIfEmpty, seedBillPagesIfEmpty, seedNewsFeedsIfEmpty, seedNewsOutletsIfEmpty, seedPriorityTerms } from "./seed";
 import { runNewsCheck, NEWS_SPACING_MS, recheckStoredNews } from "../lib/news/run";
 import { readFeed } from "../lib/news/fetchers";
 
@@ -43,6 +43,14 @@ async function main() {
     await db.execute(sql`insert into maintenance_tasks (name) values (${newsTask}) on conflict do nothing`);
     console.log(`Local News re-check: ${removed} stored stories removed (other states, other outlets, or posts); ${r.checked} feeds read, ${r.added} added, ${r.failed.length} failed, ${r.skipped} left for later.`);
     for (const f of r.failed) console.log(`  ${f.feed}: ${f.error}`);
+  }
+  // One-time: the starting priority topics (national popular vote, ranked choice voting).
+  const prioTask = "priority-terms-2026-12-21";
+  const prioDone = await db.execute(sql`select 1 from maintenance_tasks where name = ${prioTask}`);
+  if (!(prioDone as unknown as { rows: unknown[] }).rows.length) {
+    await seedPriorityTerms(db);
+    await db.execute(sql`insert into maintenance_tasks (name) values (${prioTask}) on conflict do nothing`);
+    console.log("Priority topics added.");
   }
   // One-time: re-apply the bill matching rules of 2026-12-14 (broad words in titles only) to stored bills.
   const task = "rescan-2026-12-14-title-only";

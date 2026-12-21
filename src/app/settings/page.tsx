@@ -25,6 +25,7 @@ export const maxDuration = 300;
 const LISTS = [
   { type: "include", title: "Keywords", help: "A bill is tracked if its title or summary contains any of these. Plurals and hyphen/space variants match automatically." },
   { type: "exclude", title: "Phrases to ignore", help: "Text removed before matching, so phrases like “election of directors” don’t pull in unrelated bills." },
+  { type: "priority", title: "Priority topics", help: "Bills on these topics are tracked and always listed first on the Bills page, marked Priority." },
   { type: "subject", title: "Subject tags", help: "Bills tagged with any of these Open States subjects are tracked even without a keyword." },
 ] as const;
 
@@ -74,7 +75,7 @@ export default async function SettingsPage() {
 
         <section>
           <h2 className="text-lg font-semibold">What counts as an election bill</h2>
-          <div className="mt-4 grid gap-8 md:grid-cols-3">
+          <div className="mt-4 grid gap-8 md:grid-cols-2 xl:grid-cols-4">
             {LISTS.map((l) => (
               <div key={l.type}>
                 <h3 className="font-medium">{l.title}</h3>

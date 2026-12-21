@@ -75,3 +75,27 @@ describe("listBills", () => {
     expect(await listYears(db)).toEqual([2027, 2026]);
   });
 });
+
+describe("priority topics", () => {
+  it("lists national popular vote and ranked choice bills first, then newest first", async () => {
+    const { createTestDb } = await import("../helpers/testDb");
+    const { sampleBill } = await import("../helpers/factories");
+    const { bills, filterTerms } = await import("@/db/schema");
+    const { listBills } = await import("@/lib/bills/query");
+    const db = await createTestDb();
+    await db.insert(filterTerms).values([
+      { term: "national popular vote", type: "priority" },
+      { term: "ranked choice", type: "priority" },
+    ]);
+    await db.insert(bills).values([
+      sampleBill({ id: "new", identifier: "HB 9", title: "Relating to poll workers", introducedDate: "2027-01-10" }),
+      sampleBill({ id: "rcv", identifier: "HB 2", title: "Prohibits ranked-choice voting", introducedDate: "2027-01-02" }),
+      sampleBill({ id: "npv", identifier: "SB 1", title: "Interstate compact", abstract: "Joins the agreement to elect the President by National Popular Vote.", introducedDate: "2027-01-01" }),
+      sampleBill({ id: "mid", identifier: "HB 5", title: "Relating to absentee ballots", introducedDate: "2027-01-05" }),
+    ]);
+    const { rows, priority } = await listBills(db, {});
+    expect(rows.map((r) => r.id)).toEqual(["rcv", "npv", "new", "mid"]);
+    const { isPriorityBill } = await import("@/lib/filter/match");
+    expect(rows.map((r) => isPriorityBill(r, priority))).toEqual([true, true, false, false]);
+  });
+});

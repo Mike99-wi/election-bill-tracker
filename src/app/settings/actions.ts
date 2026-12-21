@@ -33,7 +33,7 @@ const fail = (e: unknown): ActionState => ({ ok: false, message: (e as Error).me
 export async function addTermAction(_: ActionState, fd: FormData): Promise<ActionState> {
   await requireAdmin();
   const type = String(fd.get("type")) as TermType;
-  if (!["include", "exclude", "subject"].includes(type)) return fail(new Error("Unknown list."));
+  if (!["include", "exclude", "subject", "priority"].includes(type)) return fail(new Error("Unknown list."));
   await addTerm(getDb(), String(fd.get("term") ?? ""), type, "admin");
   return done("Added. New bills are checked against it from now on; re-scan to update bills already on the site.");
 }

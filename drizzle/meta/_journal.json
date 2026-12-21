@@ -183,6 +183,13 @@
       "when": 1797821251219,
       "tag": "0025_news_outlets",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797822059530,
+      "tag": "0026_priority_terms",
+      "breakpoints": true
     }
   ]
 }
