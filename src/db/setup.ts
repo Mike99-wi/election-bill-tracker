@@ -31,7 +31,7 @@ async function main() {
     for (const f of r.failed) console.log(`  ${f.feed}: ${f.error}`);
   }
   // One-time: current search wording, reputable outlets only, posts only as article finders, and a refill.
-  const newsTask = "news-2026-12-21-reputable-outlets";
+  const newsTask = "news-2026-12-21-classifier-v3";
   const newsDone = await db.execute(sql`select 1 from maintenance_tasks where name = ${newsTask}`);
   if (newsSeeded) {
     await db.execute(sql`insert into maintenance_tasks (name) values (${newsTask}) on conflict do nothing`);

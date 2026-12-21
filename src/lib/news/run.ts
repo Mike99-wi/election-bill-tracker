@@ -140,6 +140,7 @@ export async function recheckStoredNews(db: DB): Promise<number> {
     const places = place ? [place] : COUNTY_FEEDS.filter((c) => c.state === it.state).map((c) => c.place);
     const mustName = !place && !!feed && feed.kind !== "google" && feed.kind !== "rss";
     const keep =
+      classifyStory(it.title, it.snippet) !== null &&
       (it.medium === "news" || it.foundVia !== null) && reputableOutlet(outlets, it.outlet, it.url) !== null && aboutState({ state: it.state, places, mustName }, it.title, it.snippet);
     if (!keep) {
       await db.delete(newsItems).where(eq(newsItems.id, it.id));

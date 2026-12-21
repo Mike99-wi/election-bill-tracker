@@ -11,7 +11,7 @@ export const NEWS_TOPICS: { key: NewsTopic; label: string; terms: string[] }[] =
   { key: "canvass", label: "Canvass, audits and certification", terms: ["canvass", "certif", "audit", "recount", "risk-limiting", "post-election", "official results certified"] },
   { key: "counting", label: "Recounts and missed or miscounted ballots", terms: ["recount", "missed ballots", "missing ballots", "missed votes", "missing votes", "uncounted", "not counted", "weren't counted", "were not counted", "never counted", "went uncounted", "left uncounted", "ballots found", "found ballots", "discovered ballots", "ballots discovered", "lost ballots", "ballots lost", "misplaced ballots", "unopened ballots", "unscanned", "not scanned", "counting error", "counting errors", "vote-counting", "vote counting error", "tabulation error", "reporting error", "miscount", "undercount", "overcount", "double-counted", "counted twice", "discrepanc", "ballot-handling", "ballot handling", "rejected ballots", "late ballots", "spoiled ballots"] },
   { key: "equipment", label: "Voting equipment and ballots", terms: ["tabulator", "voting machine", "voting machines", "voting equipment", "voting system", "voting systems", "ballot printing", "ballot design", "ballot error", "misprint", "e-poll", "poll book", "pollbook", "hand count", "hand-count", "dominion", "election systems & software", "es&s", "hart intercivic"] },
-  { key: "legal", label: "Lawsuits and complaints", terms: ["lawsuit", "sued", "sues", "court", "judge", "complaint", "injunction", "subpoena", "investigation", "indicted", "charged with", "violation"] },
+  { key: "legal", label: "Lawsuits and complaints", terms: ["lawsuit", "sued", "sues", "court", "complaint", "injunction", "subpoena", "investigation", "indicted", "charged with", "violation"] },
   { key: "officials", label: "Election officials", terms: ["county clerk", "city clerk", "town clerk", "township clerk", "municipal clerk", "clerk's office", "registrar", "election director", "elections director", "county auditor", "secretary of state", "elections chief", "election chief", "election official", "election officials", "elections supervisor", "supervisor of elections"] },
   { key: "measures", label: "Ballot measures and referendums", terms: ["ballot measure", "ballot question", "ballot language", "referendum", "petition signatures", "ballot initiative", "initiative petition", "recall petition"] },
   { key: "security", label: "Election security and threats", terms: ["election security", "cybersecurity", "threats to election", "harassment of election", "election observers", "poll watchers", "election interference", "misinformation", "disinformation"] },
@@ -29,6 +29,16 @@ const RESULTS_OK = /\b(certif\w*|audit\w*|recount\w*|canvass\w*|errors?|mistakes
 
 const norm = (s: string) => ` ${s.toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ")} `;
 
+/** Candidate and campaign stories that mention a court only in passing. */
+const CAMPAIGN = /\b(seeking election|seeks election|running for|runs for|announces? (?:candidacy|run|bid)|campaign launch|launches campaign)\b/;
+
+const RECOUNT_VERB =
+  /\brecount(?:s|ed|ing)?\s+(?=(?:her|his|their|my|our|its|a|an|how|what|when|why|being|close|terrifying|harrowing|frightening|scary|chilling|emotional|moments?|experiences?|story|stories|memories|life|lives|ordeal|horror|escape|surviving|survival|night|day|days|time|years?|tragedy|attack|shooting|standoff|crash|fire)\b)/g;
+
+/** Stories about elections abroad (search engines mix them in). */
+const FOREIGN =
+  /\b(?:greece|greek|india|indian|nigeria|nigerian|fiji|kenya|ghana|uganda|pakistan|bangladesh|sri lanka|nepal|philippines|indonesia|malaysia|japan|korea|china|taiwan|hong kong|russia|ukraine|israel|iran|iraq|turkey|egypt|south africa|zimbabwe|zambia|canada|canadian|ontario|quebec|british columbia|alberta|mexico|brazil|argentina|colombia|venezuela|chile|peru|australia|new zealand|britain|british|england|scotland|wales|ireland|germany|german|france|french|italy|spain|portugal|netherlands|poland|hungary|romania|serbia|european union|eu parliament)\b/;
+
 const MISSED_BALLOTS =
   /\b(?:miss(?:ed|ing)|uncounted|lost|found|discovered|misplaced|unopened|uncast|rejected|double[- ]counted)\s+(?:[\d,]+\s+|more\s+|about\s+[\d,]+\s+|hundreds of\s+|thousands of\s+|dozens of\s+)?(?:mail(?:-in)?\s+|absentee\s+|provisional\s+)?(?:ballots|votes)\b|\b(?:ballots|votes)\s+(?:that\s+)?(?:were\s+|went\s+|weren't\s+|was\s+)?(?:never\s+|not\s+)?(?:counted|uncounted|missed|missing|lost|left out)\b/;
 
@@ -39,7 +49,9 @@ export function isResultsStory(title: string): boolean {
 /** The topics and terms a story matches, or null when it isn't election administration news (or is about results). */
 export function classifyStory(title: string, snippet: string | null): { topics: NewsTopic[]; matched: string[] } | null {
   if (isResultsStory(title)) return null;
-  const text = norm(`${title} ${snippet ?? ""}`);
+  // "Residents recount terrifying moments" is telling a story, not a recount of votes.
+  const text = norm(`${title} ${snippet ?? ""}`).replace(RECOUNT_VERB, " tells ");
+  if (FOREIGN.test(text)) return null;
   if (!ELECTION_WORD.test(text)) return null;
   const topics: NewsTopic[] = [];
   const matched = new Set<string>();
@@ -58,7 +70,7 @@ export function classifyStory(title: string, snippet: string | null): { topics: 
     matched.add(counting[0].trim());
   }
   // "Legal" alone (a court story that only mentions voting) isn't enough.
-  if (!topics.length || (topics.length === 1 && topics[0] === "legal" && !/\belection/i.test(text))) return null;
+  if (!topics.length || (topics.length === 1 && topics[0] === "legal" && (!/\belection/i.test(text) || CAMPAIGN.test(text)))) return null;
   return { topics, matched: [...matched].slice(0, 6) };
 }
 

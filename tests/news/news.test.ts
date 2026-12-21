@@ -158,3 +158,14 @@ describe("reputable outlets and posts as article finders", () => {
     expect(classifyStory("Smith wins county commission race", null)).toBeNull();
   });
 });
+
+describe("classifier tightening", () => {
+  it("doesn't take 'recount' as telling a story, foreign elections, or candidate news", () => {
+    expect(classifyStory("Kingston residents recount terrifying moments during active shooter situation", null)).toBeNull();
+    expect(classifyStory("Montgomery County woman recounts close call during deadly standoff", null)).toBeNull();
+    expect(classifyStory("Greece tightens cybersecurity after major AI-assisted attack, concerns raised ahead of election year", null)).toBeNull();
+    expect(classifyStory("Election 2027: Dan Nevins seeking election as judge in Berks", null)).toBeNull();
+    expect(classifyStory("Highland Park begins hand recount for Nov. 3 election", null)?.topics).toContain("counting");
+    expect(classifyStory("Shamayim Harris wins recount of Highland Park mayoral race", null)?.topics).toContain("counting");
+  });
+});
