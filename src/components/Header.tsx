@@ -4,7 +4,7 @@ export function Header() {
   return (
     <header className="border-b-4 border-brand-red bg-ink text-white">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-6 py-4 text-sm">
-        <Link href="/" className="font-serif text-xl font-semibold tracking-tight text-white">
+        <Link href="/map" className="font-serif text-xl font-semibold tracking-tight text-white">
           State Election Monitor
         </Link>
         <nav className="flex flex-wrap gap-x-5 gap-y-1 text-white/80">

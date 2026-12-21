@@ -27,7 +27,29 @@ function describe(name: string, a: StateActivity | undefined) {
 /** Every combination of two or three kinds, as diagonal stripes of their colors. */
 const COMBOS: Kind[][] = [["meetings", "bills"], ["meetings", "news"], ["bills", "news"], ["meetings", "bills", "news"]];
 
-export default async function MapPage() {
+/** The state the map opens on, zoomed in; ?view=us shows the whole country. */
+const FOCUS_STATE = "Michigan";
+const ZOOM = 2.2;
+const FULL = { x: 0, y: 0, w: 975, h: 610 };
+
+/** The map window centered on a state's outline, kept inside the map. */
+function viewAround(name: string) {
+  const d = US_STATE_PATHS.find((s) => s.name === name)?.d;
+  if (!d) return FULL;
+  const nums = (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+  const xs = nums.filter((_, i) => i % 2 === 0);
+  const ys = nums.filter((_, i) => i % 2 === 1);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const w = FULL.w / ZOOM;
+  const h = FULL.h / ZOOM;
+  return { x: Math.min(Math.max(cx - w / 2, 0), FULL.w - w), y: Math.min(Math.max(cy - h / 2, 0), FULL.h - h), w, h };
+}
+
+export default async function MapPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+  const whole = (await searchParams).view === "us";
+  const view = whole ? FULL : viewAround(FOCUS_STATE);
+  const labelSize = whole ? 13 : 13 / ZOOM * 1.4;
   const activity = await stateActivity(getDb());
   const active = US_STATE_PATHS.map((s) => ({ ...s, a: activity.get(s.name) }))
     .filter((s) => kindsOf(s.a).length > 0)
@@ -50,10 +72,17 @@ export default async function MapPage() {
           <li className="flex items-center gap-2"><span className="h-3.5 w-5 rounded-sm border border-rule" style={{ background: IDLE }} />Nothing new</li>
         </ul>
 
-        <svg viewBox="0 0 975 610" className="mt-4 w-full max-w-5xl" role="img" aria-label="Map of US states colored by monitor activity">
+        <p className="mt-4 text-sm">
+          {whole ? (
+            <Link href="/map" className="text-st-new hover:underline">Center on {FOCUS_STATE}</Link>
+          ) : (
+            <>Centered on {FOCUS_STATE}. <Link href="/map?view=us" className="text-st-new hover:underline">Show the whole country</Link></>
+          )}
+        </p>
+        <svg viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} className="mt-2 w-full max-w-5xl rounded border border-rule bg-white" role="img" aria-label="Map of US states colored by monitor activity">
           <defs>
             {COMBOS.map((kinds) => {
-              const w = 7;
+              const w = whole ? 7 : 3.5;
               return (
                 <pattern key={kinds.join("-")} id={`stripes-${kinds.join("-")}`} patternUnits="userSpaceOnUse" width={w * kinds.length} height={w * kinds.length} patternTransform="rotate(45)">
                   {kinds.map((k, i) => <rect key={k} x={i * w} y={0} width={w} height={w * kinds.length} fill={COLORS[k]} />)}
@@ -64,11 +93,11 @@ export default async function MapPage() {
           {US_STATE_PATHS.map((s) => {
             const a = activity.get(s.name);
             const kinds = kindsOf(a);
-            const shape = <path d={s.d} fill={fillFor(kinds)} stroke="#fff" strokeWidth={1} className={kinds.length ? "transition-opacity hover:opacity-80" : ""}><title>{describe(s.name, a)}</title></path>;
+            const shape = <path d={s.d} fill={fillFor(kinds)} stroke="#fff" strokeWidth={whole ? 1 : 0.6} className={kinds.length ? "transition-opacity hover:opacity-80" : ""}><title>{describe(s.name, a)}</title></path>;
             return kinds.length ? <a key={s.name} href={`#state-${stateCode(s.name)}`}>{shape}</a> : <g key={s.name}>{shape}</g>;
           })}
           {active.map((s) => (
-            <text key={s.name} x={s.c[0]} y={s.c[1]} textAnchor="middle" dominantBaseline="central" className="pointer-events-none fill-white font-sans text-[13px] font-bold" style={{ paintOrder: "stroke", stroke: "#091f40", strokeWidth: 3 }}>
+            <text key={s.name} x={s.c[0]} y={s.c[1]} textAnchor="middle" dominantBaseline="central" className="pointer-events-none fill-white font-sans font-bold" style={{ fontSize: labelSize, paintOrder: "stroke", stroke: "#091f40", strokeWidth: labelSize / 4.3 }}>
               {stateCode(s.name)}
             </text>
           ))}
