@@ -128,3 +128,26 @@ export async function setNewsFeedActive(db: DB, id: number, active: boolean) {
 export async function removeNewsFeed(db: DB, id: number) {
   await db.delete(newsFeeds).where(eq(newsFeeds.id, id));
 }
+
+import { newsOutlets } from "@/db/schema";
+
+/** Adds a reputable outlet for Local News. The web address is optional but makes matching surer. */
+export async function addNewsOutlet(db: DB, o: { name: string; domain: string }) {
+  const name = o.name.trim();
+  if (!name) throw new Error("Enter the outlet's name as news searches show it, e.g. Milwaukee Journal Sentinel.");
+  let domain: string | null = o.domain.trim().toLowerCase() || null;
+  if (domain) {
+    domain = domain.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) throw new Error("Enter the web address like jsonline.com, or leave it empty.");
+  }
+  const rows = await db.insert(newsOutlets).values({ name, domain }).onConflictDoNothing().returning({ id: newsOutlets.id });
+  if (!rows.length) throw new Error(`${name} is already on the list.`);
+}
+
+export async function setNewsOutletActive(db: DB, id: number, active: boolean) {
+  await db.update(newsOutlets).set({ active }).where(eq(newsOutlets.id, id));
+}
+
+export async function removeNewsOutlet(db: DB, id: number) {
+  await db.delete(newsOutlets).where(eq(newsOutlets.id, id));
+}

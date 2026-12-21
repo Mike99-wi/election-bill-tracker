@@ -1,9 +1,10 @@
 import { and, asc, eq, lt, sql } from "drizzle-orm";
-import { newsFeeds, newsItems, type NewsFeed } from "@/db/schema";
+import { newsFeeds, newsItems, newsOutlets, type NewsFeed } from "@/db/schema";
 import type { DB } from "@/db/types";
 import type { FeedEntry } from "./feed";
 import { aboutState, classifyStory, dedupeKey } from "./match";
-import { COUNTY_FEEDS, NEWS_KINDS, bingQuery, oldBingQuery } from "./sources";
+import { COUNTY_FEEDS, NEWS_KINDS, bingQuery, countyQuery, googleQuery, oldBingQuery, oldCountyQuery, oldGoogleQuery } from "./sources";
+import { isArticleLink, reputableOutlet, type OutletList } from "./outlets";
 
 export type NewsRunSummary = { checked: number; added: number; failed: { feed: string; error: string }[]; skipped: number };
 
@@ -40,6 +41,7 @@ export async function runNewsCheck(deps: {
   let feeds = await db.select().from(newsFeeds).where(eq(newsFeeds.active, true)).orderBy(sql`${newsFeeds.lastCheckedAt} asc nulls first`, asc(newsFeeds.id));
   if (deps.feedIds) feeds = (await db.select().from(newsFeeds)).filter((f) => deps.feedIds!.includes(f.id));
 
+  const outlets: OutletList = await db.select({ name: newsOutlets.name, domain: newsOutlets.domain }).from(newsOutlets).where(eq(newsOutlets.active, true));
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const lastHit = new Map<string, number>();
   for (const feed of feeds) {
@@ -61,8 +63,19 @@ export async function runNewsCheck(deps: {
     try {
       const entries = await read(feed);
       let found = 0;
-      for (const e of entries) {
-        if (e.publishedAt && now().getTime() - e.publishedAt.getTime() > MAX_AGE_MS) continue;
+      for (const raw of entries) {
+        if (raw.publishedAt && now().getTime() - raw.publishedAt.getTime() > MAX_AGE_MS) continue;
+        // Reddit and Bluesky only point to articles: a post without an article link is skipped,
+        // and the article is shown with its outlet, not the post.
+        let e = raw;
+        let foundVia: string | null = null;
+        if (social) {
+          if (!raw.link || !isArticleLink(raw.link)) continue;
+          foundVia = raw.outlet;
+          e = { ...raw, url: raw.link, outlet: null };
+        }
+        const outlet = reputableOutlet(outlets, e.outlet, e.url);
+        if (!outlet) continue;
         const c = classifyStory(e.title, e.snippet);
         if (!c) continue;
         if (!aboutState({ state: feed.state, places, mustName }, e.title, e.snippet)) continue;
@@ -70,11 +83,12 @@ export async function runNewsCheck(deps: {
           .insert(newsItems)
           .values({
             feedId: feed.id,
-            // News: the same headline from two feeds or syndicated papers is one story.
-            dedupeKey: dedupeKey(e.title, social ? e.outlet : null),
+            // The same headline from two feeds or syndicated papers is one story.
+            dedupeKey: dedupeKey(e.title, null),
             url: e.url,
             title: e.title,
-            outlet: e.outlet,
+            outlet,
+            foundVia,
             snippet: e.snippet?.slice(0, 800) ?? null,
             publishedAt: e.publishedAt,
             state: feed.state,
@@ -103,16 +117,20 @@ export async function runNewsCheck(deps: {
 }
 
 /**
- * Applies the state check to stories already stored (favorites stay), and moves statewide Bing
- * feeds still on the first query to the fixed one. Returns how many stories were removed.
+ * Applies the state and outlet checks to stories already stored (favorites stay), removes the
+ * social posts stored before posts were used only to find articles, and moves the starting
+ * searches still on their first wording to the current one. Returns how many stories were removed.
  */
 export async function recheckStoredNews(db: DB): Promise<number> {
   const feeds = await db.select().from(newsFeeds);
   for (const f of feeds) {
-    if (f.kind === "bing" && !f.place && f.query === oldBingQuery(f.state)) {
-      await db.update(newsFeeds).set({ query: bingQuery(f.state) }).where(eq(newsFeeds.id, f.id));
-    }
+    let query: string | null = null;
+    if (f.kind === "bing" && !f.place && f.query === oldBingQuery(f.state)) query = bingQuery(f.state);
+    if (f.kind === "google" && !f.place && f.query === oldGoogleQuery(f.state)) query = googleQuery(f.state);
+    if (f.kind === "google" && f.place && f.query === oldCountyQuery(f.place, f.state)) query = countyQuery(f.place, f.state);
+    if (query) await db.update(newsFeeds).set({ query }).where(eq(newsFeeds.id, f.id));
   }
+  const outlets: OutletList = await db.select({ name: newsOutlets.name, domain: newsOutlets.domain }).from(newsOutlets).where(eq(newsOutlets.active, true));
   const byId = new Map(feeds.map((f) => [f.id, f]));
   const items = await db.select().from(newsItems).where(eq(newsItems.favorite, false));
   let removed = 0;
@@ -121,7 +139,9 @@ export async function recheckStoredNews(db: DB): Promise<number> {
     const place = feed?.place ?? null;
     const places = place ? [place] : COUNTY_FEEDS.filter((c) => c.state === it.state).map((c) => c.place);
     const mustName = !place && !!feed && feed.kind !== "google" && feed.kind !== "rss";
-    if (!aboutState({ state: it.state, places, mustName }, it.title, it.snippet)) {
+    const keep =
+      (it.medium === "news" || it.foundVia !== null) && reputableOutlet(outlets, it.outlet, it.url) !== null && aboutState({ state: it.state, places, mustName }, it.title, it.snippet);
+    if (!keep) {
       await db.delete(newsItems).where(eq(newsItems.id, it.id));
       removed++;
     }

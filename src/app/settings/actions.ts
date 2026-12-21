@@ -303,3 +303,29 @@ export async function checkNewsNowAction(_: ActionState, fd: FormData): Promise<
     return fail(e);
   }
 }
+
+export async function addNewsOutletAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAdmin();
+  try {
+    const { addNewsOutlet } = await import("@/lib/settings/sources");
+    await addNewsOutlet(getDb(), { name: String(fd.get("name") ?? ""), domain: String(fd.get("domain") ?? "") });
+    revalidatePath("/settings");
+    return done("Added. Its stories show up from the next check.");
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function toggleNewsOutletAction(fd: FormData) {
+  await requireAdmin();
+  const { setNewsOutletActive } = await import("@/lib/settings/sources");
+  await setNewsOutletActive(getDb(), Number(fd.get("id")), fd.get("active") === "true");
+  revalidatePath("/settings");
+}
+
+export async function removeNewsOutletAction(fd: FormData) {
+  await requireAdmin();
+  const { removeNewsOutlet } = await import("@/lib/settings/sources");
+  await removeNewsOutlet(getDb(), Number(fd.get("id")));
+  revalidatePath("/settings");
+}

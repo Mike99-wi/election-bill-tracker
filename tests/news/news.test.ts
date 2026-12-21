@@ -5,7 +5,7 @@ import { runNewsCheck } from "@/lib/news/run";
 import { feedUrl } from "@/lib/news/fetchers";
 import { listNews } from "@/lib/news/query";
 import { createTestDb } from "../helpers/testDb";
-import { newsFeeds, newsItems } from "@/db/schema";
+import { newsFeeds, newsItems, newsOutlets } from "@/db/schema";
 
 const GOOGLE = `<?xml version="1.0"?><rss><channel>
 <item><title>Washoe County registrar hires 200 poll workers for spring - Reno Gazette Journal</title>
@@ -64,6 +64,7 @@ describe("what counts", () => {
 describe("runNewsCheck", () => {
   it("stores matching stories once, skips old ones and records failures", async () => {
     const db = await createTestDb();
+    await db.insert(newsOutlets).values({ name: "Reno Gazette Journal", domain: "rgj.com" });
     const [g] = await db.insert(newsFeeds).values({ state: "Nevada", place: null, kind: "google", query: "Nevada" }).returning();
     const [b] = await db.insert(newsFeeds).values({ state: "Nevada", place: "Washoe County", kind: "google", query: "Washoe" }).returning();
     const [bad] = await db.insert(newsFeeds).values({ state: "Nevada", place: null, kind: "reddit", query: "Nevada|vote" }).returning();
@@ -106,5 +107,54 @@ describe("aboutState", () => {
     expect(aboutState(delco, "Delaware County election board meets")).toBe(true);
     const ohio = { state: "Ohio", places: ["Franklin County"], mustName: false };
     expect(aboutState(ohio, "Remaining three Lucas County Board of Elections members resign")).toBe(true);
+  });
+});
+
+describe("reputable outlets and posts as article finders", () => {
+  it("keeps listed outlets and local stations, drops others", async () => {
+    const { reputableOutlet } = await import("@/lib/news/outlets");
+    const list = [{ name: "Milwaukee Journal Sentinel", domain: "jsonline.com" }, { name: "Votebeat", domain: "votebeat.org" }];
+    expect(reputableOutlet(list, "Milwaukee Journal Sentinel", "https://news.google.com/x")).toBe("Milwaukee Journal Sentinel");
+    expect(reputableOutlet(list, null, "https://www.jsonline.com/story/1")).toBe("Milwaukee Journal Sentinel");
+    expect(reputableOutlet(list, "WTOL", "https://news.google.com/x")).toBe("WTOL");
+    expect(reputableOutlet(list, "KSAT 12", "https://news.google.com/x")).toBe("KSAT 12");
+    expect(reputableOutlet(list, "Some Patriot Blog", "https://patriotblog.example/x")).toBeNull();
+    expect(reputableOutlet(list, "The Pioneer on MSN", "https://www.msn.com/x")).toBeNull();
+  });
+
+  it("stores the article a Reddit post links to, from a listed outlet, and never the post", async () => {
+    const db = await createTestDb();
+    await db.insert(newsOutlets).values({ name: "Milwaukee Journal Sentinel", domain: "jsonline.com" });
+    const [r] = await db.insert(newsFeeds).values({ state: "Wisconsin", place: null, kind: "reddit", query: "wisconsin|ballots" }).returning();
+    const now = () => new Date("2026-12-20T12:00:00Z");
+    const entry = (title: string, link: string | null) => ({ title, url: "https://www.reddit.com/r/wisconsin/comments/1", outlet: "r/wisconsin on Reddit", snippet: null, publishedAt: new Date("2026-12-19T00:00:00Z"), link });
+    const res = await runNewsCheck({
+      db, now,
+      read: async () => [
+        entry("Milwaukee finds 300 uncounted ballots in Wisconsin recount", "https://www.jsonline.com/story/news/2026/12/19/ballots"),
+        entry("Wisconsin clerks say they need more poll workers", null),
+        entry("Wisconsin voters: my polling place moved again?!", "https://i.redd.it/photo.jpg"),
+        entry("Wisconsin election official resigns", "https://patriotblog.example/x"),
+      ],
+    });
+    expect(res.added).toBe(1);
+    const [item] = await db.select().from(newsItems);
+    expect(item).toMatchObject({ url: "https://www.jsonline.com/story/news/2026/12/19/ballots", outlet: "Milwaukee Journal Sentinel", foundVia: "r/wisconsin on Reddit" });
+    expect(item.topics).toContain("counting");
+    expect(r.id).toBeGreaterThan(0);
+  });
+
+  it("reads the linked article from a Reddit Atom entry", () => {
+    const xml = `<feed><entry><title>Ballots found in county office</title><link href="https://www.reddit.com/r/x/comments/1"/>
+<content type="html">&lt;div&gt;submitted by &lt;a href="https://www.reddit.com/user/a"&gt; /u/a &lt;/a&gt; &lt;br/&gt; &lt;span&gt;&lt;a href="https://www.jsonline.com/story/1"&gt;[link]&lt;/a&gt;&lt;/span&gt;&lt;/div&gt;</content>
+<updated>2026-12-19T00:00:00Z</updated></entry></feed>`;
+    expect(parseFeed(xml)[0].link).toBe("https://www.jsonline.com/story/1");
+  });
+
+  it("keeps recount and missed-ballot stories even when they mention results", () => {
+    expect(classifyStory("Election results missed 1,200 ballots, clerk says", null)?.topics).toContain("counting");
+    expect(classifyStory("Recount confirms winner in county race", null)?.topics).toContain("counting");
+    expect(classifyStory("Board finds uncounted ballots in storage room", null)?.topics).toContain("counting");
+    expect(classifyStory("Smith wins county commission race", null)).toBeNull();
   });
 });

@@ -1,5 +1,8 @@
 /** A small RSS 2.0 / Atom reader: news search feeds and Reddit need nothing more. */
-export type FeedEntry = { title: string; url: string; outlet: string | null; snippet: string | null; publishedAt: Date | null };
+export type FeedEntry = { title: string; url: string; outlet: string | null; snippet: string | null; publishedAt: Date | null;
+  /** For a Reddit or Bluesky post: the article it links to. */
+  link?: string | null;
+};
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'" };
 
@@ -52,7 +55,9 @@ export function parseFeed(xml: string): FeedEntry[] {
     const url = decode(block.match(/<link[^>]*href="([^"]+)"/i)?.[1] ?? "");
     const content = tag(block, "content") ?? tag(block, "summary");
     const snippet = content ? plain(content).replace(/\s*submitted by\s+\/u\/.*$/i, "").slice(0, 600) || null : null;
-    if (title && url) out.push({ title, url, outlet: null, snippet, publishedAt: date(tag(block, "published") ?? tag(block, "updated")) });
+    // Reddit link posts carry the article as <a href="…">[link]</a>.
+    const link = content ? decode(decode(content).match(/<a href="([^"]+)">\s*\[link\]\s*<\/a>/i)?.[1] ?? "") || null : null;
+    if (title && url) out.push({ title, url, outlet: null, snippet, publishedAt: date(tag(block, "published") ?? tag(block, "updated")), link });
   }
   return out;
 }

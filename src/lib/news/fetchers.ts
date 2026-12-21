@@ -29,7 +29,14 @@ export function feedUrl(feed: Pick<NewsFeed, "kind" | "query">): string | null {
   }
 }
 
-type BskyPost = { uri: string; author: { handle: string; displayName?: string }; record: { text?: string; createdAt?: string }; indexedAt?: string };
+type BskyExternal = { uri?: string; title?: string; description?: string };
+type BskyPost = {
+  uri: string;
+  author: { handle: string; displayName?: string };
+  record: { text?: string; createdAt?: string; embed?: { external?: BskyExternal } };
+  embed?: { external?: BskyExternal };
+  indexedAt?: string;
+};
 
 /** Bluesky's public search refuses most anonymous requests, so it signs in with an app password when one is set. */
 async function bluesky(f: Fetcher, query: string, env: Record<string, string | undefined>): Promise<FeedEntry[]> {
@@ -53,12 +60,16 @@ async function bluesky(f: Fetcher, query: string, env: Record<string, string | u
   const { posts } = (await res.json()) as { posts: BskyPost[] };
   return posts.map((p) => {
     const text = (p.record.text ?? "").replace(/\s+/g, " ").trim();
-    const title = text.length > 180 ? `${text.slice(0, 177).replace(/\s+\S*$/, "")}…` : text;
+    const ext = p.embed?.external ?? p.record.embed?.external;
+    const short = text.length > 180 ? `${text.slice(0, 177).replace(/\s+\S*$/, "")}…` : text;
+    // A post sharing an article: the article's own headline and summary.
+    const title = ext?.uri && ext.title ? ext.title.trim() : short;
     return {
       title,
+      link: ext?.uri ?? null,
       url: `https://bsky.app/profile/${p.author.handle}/post/${p.uri.split("/").at(-1)}`,
       outlet: `@${p.author.handle} on Bluesky`,
-      snippet: text.length > title.length ? text : null,
+      snippet: ext?.uri && ext.description ? ext.description.trim() : text.length > title.length ? text : null,
       publishedAt: p.record.createdAt ? new Date(p.record.createdAt) : p.indexedAt ? new Date(p.indexedAt) : null,
     };
   });

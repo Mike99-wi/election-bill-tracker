@@ -43,21 +43,30 @@ const SUBREDDITS: Record<string, string> = {
   Arizona: "arizona", Nevada: "Nevada", Ohio: "Ohio", Iowa: "Iowa", Alaska: "alaska",
 };
 
+/** Statewide Google News search. */
+export const googleQuery = (state: string) =>
+  `"${state}" ("election officials" OR "election administration" OR "elections commission" OR "board of elections" OR "county clerk" OR "secretary of state" OR "voter rolls" OR "poll workers" OR recount OR "uncounted ballots" OR "missing ballots" OR "ballots found" OR "counting error")`;
+/** Earlier statewide Google query; the "-results" left out recount and missed-ballot stories. */
+export const oldGoogleQuery = (state: string) =>
+  `"${state}" ("election officials" OR "election administration" OR "elections commission" OR "board of elections" OR "county clerk" OR "secretary of state" OR "voter rolls" OR "poll workers") -results`;
 /** Bing reads a bare OR across the whole query, so the state name is quoted and the rest grouped. */
-export const bingQuery = (state: string) => `"${state}" (election officials OR "election administration" OR "voter registration" OR "poll workers")`;
+export const bingQuery = (state: string) => `"${state}" (election officials OR "election administration" OR "voter registration" OR "poll workers" OR recount OR "uncounted ballots" OR "missing ballots")`;
 /** The first Bing query, which pulled in stories from anywhere. */
 export const oldBingQuery = (state: string) => `${state} election officials OR "election administration" OR "voter registration" OR "poll workers"`;
+
+export const countyQuery = (place: string, state: string) => `"${place}" ${state} ${ADMIN_WORDS}`;
+export const oldCountyQuery = (place: string, state: string) => `"${place}" ${state} ${ADMIN_WORDS} -results`;
 
 export function startingNewsFeeds(): NewsFeedSeed[] {
   const out: NewsFeedSeed[] = [];
   for (const state of TARGET_STATES) {
-    out.push({ state, place: null, kind: "google", query: `"${state}" ("election officials" OR "election administration" OR "elections commission" OR "board of elections" OR "county clerk" OR "secretary of state" OR "voter rolls" OR "poll workers") -results` });
+    out.push({ state, place: null, kind: "google", query: googleQuery(state) });
     out.push({ state, place: null, kind: "bing", query: bingQuery(state) });
     out.push({ state, place: null, kind: "reddit", query: `${SUBREDDITS[state]}|election OR ballot OR voter OR clerk` });
     out.push({ state, place: null, kind: "bluesky", query: `${state} election administration` });
   }
   for (const { state, place } of COUNTY_FEEDS) {
-    out.push({ state, place, kind: "google", query: `"${place}" ${state} ${ADMIN_WORDS} -results` });
+    out.push({ state, place, kind: "google", query: countyQuery(place, state) });
   }
   return out;
 }

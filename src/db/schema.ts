@@ -255,8 +255,10 @@ export const newsItems = pgTable("news_items", {
   publishedAt: timestamp("published_at", { withTimezone: true }),
   state: text("state").notNull(),
   place: text("place"),
-  /** news or social */
+  /** news: from a news search or feed · social: an article link found in a Reddit or Bluesky post */
   medium: text("medium").notNull().default("news"),
+  /** For articles found through a post: where, e.g. "r/wisconsin". */
+  foundVia: text("found_via"),
   topics: text("topics").array().notNull().default([]),
   matchedTerms: text("matched_terms").array().notNull().default([]),
   hidden: boolean("hidden").notNull().default(false),
@@ -264,5 +266,15 @@ export const newsItems = pgTable("news_items", {
   firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** News outlets whose stories Local News shows. Matched on outlet name or web address. */
+export const newsOutlets = pgTable("news_outlets", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().unique(),
+  /** e.g. jsonline.com; matches the story's address and subdomains. */
+  domain: text("domain"),
+  active: boolean("active").notNull().default(true),
+});
+
+export type NewsOutlet = typeof newsOutlets.$inferSelect;
 export type NewsFeed = typeof newsFeeds.$inferSelect;
 export type NewsItem = typeof newsItems.$inferSelect;

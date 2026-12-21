@@ -1,6 +1,6 @@
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { filterTerms, ingestRuns, digestRecipients, meetingSources, noticeSources, billPages, backupChecks, newsFeeds } from "@/db/schema";
+import { filterTerms, ingestRuns, digestRecipients, meetingSources, noticeSources, billPages, backupChecks, newsFeeds, newsOutlets } from "@/db/schema";
 import { NEWS_KINDS } from "@/lib/news/sources";
 import { TARGET_STATES, pageUrl } from "@/lib/backup/pages";
 import { statesNeedingWebsiteBackup } from "@/lib/backup/website";
@@ -16,6 +16,7 @@ import {
   addNoticeSourceAction, toggleNoticeSourceAction, removeNoticeSourceAction, checkNoticesNowAction, sendTestEmailAction,
   runBackupsNowAction, setSourceBackupAction, addBillPageAction, toggleBillPageAction, removeBillPageAction,
   addNewsFeedAction, toggleNewsFeedAction, removeNewsFeedAction, checkNewsNowAction,
+  addNewsOutletAction, toggleNewsOutletAction, removeNewsOutletAction,
 } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -48,7 +49,7 @@ export default async function SettingsPage() {
   const mailOn = isMailConfigured();
   const meetingsOn = Boolean(process.env.FIRECRAWL_API_KEY);
   const legiscanOn = Boolean(process.env.LEGISCAN_API_KEY);
-  const [terms, recipients, runs, sources, noticePages, legPages, legiscanChecks, statesDown, feeds] = await Promise.all([
+  const [terms, recipients, runs, sources, noticePages, legPages, legiscanChecks, statesDown, feeds, outlets] = await Promise.all([
     db.select().from(filterTerms).orderBy(filterTerms.term),
     db.select().from(digestRecipients).orderBy(digestRecipients.email),
     db.select().from(ingestRuns).orderBy(desc(ingestRuns.startedAt)).limit(20),
@@ -58,6 +59,7 @@ export default async function SettingsPage() {
     db.select().from(backupChecks).where(eq(backupChecks.source, "legiscan")),
     statesNeedingWebsiteBackup(db, currentTime()),
     db.select().from(newsFeeds).orderBy(newsFeeds.state, newsFeeds.place, newsFeeds.kind),
+    db.select().from(newsOutlets).orderBy(newsOutlets.name),
   ]);
   const { legiscanOk, legiscanErrors, lastLegiscan } = legiscanStatus(legiscanChecks);
 
@@ -361,8 +363,9 @@ export default async function SettingsPage() {
         <section id="news" className="mt-12">
           <h2 className="font-serif text-xl font-semibold">Local News feeds</h2>
           <p className="mt-1 max-w-2xl text-sm text-slate">
-            Free news searches, local feeds and social searches read once a day for the Local News page. Stories are kept only when they&apos;re about election administration, and results coverage is left out.
-            {!(process.env.BLUESKY_HANDLE && process.env.BLUESKY_APP_PASSWORD) && <> Bluesky search needs a free login: add <code>BLUESKY_HANDLE</code> and <code>BLUESKY_APP_PASSWORD</code> (an app password from Bluesky&apos;s settings) in Vercel.</>}
+            Free news searches and feeds read once a day for the Local News page. Stories are kept only when they&apos;re about election administration, come from an outlet on the list below, and aren&apos;t results coverage.
+            Reddit and Bluesky searches are used only to find articles: a post&apos;s linked article is kept when it&apos;s from a listed outlet, and the post itself isn&apos;t shown.
+            {!(process.env.BLUESKY_HANDLE && process.env.BLUESKY_APP_PASSWORD) && <> Bluesky search needs a free login: add <code>BLUESKY_HANDLE</code> and <code>BLUESKY_APP_PASSWORD</code> (an app password from Bluesky&apos;s settings) in Vercel, then resume its feeds.</>}
           </p>
           <ResultForm action={checkNewsNowAction} button="Check all feeds now" pendingLabel="Reading…" className="mt-3" />
           <table className="mt-4 w-full text-sm">
@@ -413,6 +416,36 @@ export default async function SettingsPage() {
           <ul className="mt-2 max-w-2xl list-disc pl-5 text-xs text-slate">
             {NEWS_KINDS.map((k) => <li key={k.key}><span className="font-medium">{k.label}:</span> {k.help}</li>)}
           </ul>
+        </section>
+
+        <section id="outlets" className="mt-12">
+          <h2 className="font-serif text-xl font-semibold">News outlets</h2>
+          <p className="mt-1 max-w-2xl text-sm text-slate">
+            Local News shows stories only from these outlets, matched on the outlet&apos;s name as news searches show it or on its web address.
+            Local TV and radio stations with call letters (like WTOL or KSAT) and public radio are included without being listed.
+          </p>
+          <ul className="mt-4 grid max-w-4xl gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+            {outlets.map((o) => (
+              <li key={o.id} className={`flex items-baseline justify-between gap-3 border-b border-rule py-1 ${o.active ? "" : "text-slate line-through"}`}>
+                <span className="min-w-0 truncate">{o.name}{o.domain && <span className="ml-2 text-xs text-slate">{o.domain}</span>}</span>
+                <span className="flex shrink-0 gap-3 text-xs">
+                  <form action={toggleNewsOutletAction}>
+                    <input type="hidden" name="id" value={o.id} />
+                    <input type="hidden" name="active" value={String(!o.active)} />
+                    <button className="text-slate hover:text-ink">{o.active ? "Pause" : "Resume"}</button>
+                  </form>
+                  <form action={removeNewsOutletAction}>
+                    <input type="hidden" name="id" value={o.id} />
+                    <button className="text-slate hover:text-red-700">Remove</button>
+                  </form>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <ResultForm action={addNewsOutletAction} button="Add outlet" className="mt-4 max-w-2xl">
+            <input name="name" required placeholder="Outlet name, e.g. Milwaukee Journal Sentinel" aria-label="Outlet name" className={`${input} min-w-64 flex-1`} />
+            <input name="domain" placeholder="Web address (optional), e.g. jsonline.com" aria-label="Web address" className={input} />
+          </ResultForm>
         </section>
       </main>
     </>

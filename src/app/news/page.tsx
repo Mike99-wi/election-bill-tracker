@@ -10,24 +10,23 @@ export const dynamic = "force-dynamic";
 
 const fmtDay = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Chicago" });
 
-type Params = { state?: string; topic?: string; medium?: string; fav?: string; hidden?: string };
+type Params = { state?: string; topic?: string; fav?: string; hidden?: string };
 
 export default async function LocalNewsPage({ searchParams }: { searchParams: Promise<Params> }) {
   const p = await searchParams;
   const topic = NEWS_TOPICS.some((t) => t.key === p.topic) ? (p.topic as NewsTopic) : undefined;
-  const medium = p.medium === "news" || p.medium === "social" ? p.medium : undefined;
   const favoritesOnly = p.fav === "1";
   const includeHidden = p.hidden === "1";
   const db = getDb();
   const now = new Date();
   const [{ rows, newCount }, states] = await Promise.all([
-    listNews(db, { state: p.state || undefined, topic, medium, favoritesOnly, includeHidden }, now),
+    listNews(db, { state: p.state || undefined, topic, favoritesOnly, includeHidden }, now),
     listNewsStates(db),
   ]);
   const newSince = now.getTime() - NEW_DAYS * 86_400_000;
   const topicLabel = (k: string) => NEWS_TOPICS.find((t) => t.key === k)?.label ?? k;
   const select = "rounded border border-rule bg-white px-2 py-1.5";
-  const filtered = Boolean(p.state || topic || medium || favoritesOnly || includeHidden);
+  const filtered = Boolean(p.state || topic || favoritesOnly || includeHidden);
 
   return (
     <>
@@ -38,8 +37,9 @@ export default async function LocalNewsPage({ searchParams }: { searchParams: Pr
           {newCount > 0 && <span className="rounded bg-brand-red px-2 py-0.5 text-sm font-semibold text-white">{newCount} new this week</span>}
         </div>
         <p className="mt-2 max-w-2xl text-sm text-slate">
-          Local reporting and social posts about election offices, clerks, county boards, voter rolls, voting equipment and the canvass in the states you monitor.
-          Election results and race coverage are left out. Checked daily from free news feeds, Reddit and Bluesky.
+          Reporting from established news outlets on election offices, clerks, county boards, voter rolls, voting equipment, recounts, missed ballots and the canvass in the states you monitor.
+          Election results and race coverage are left out. Checked daily from free Google News and Bing News searches; Reddit is used only to find more articles.
+          The list of outlets is in Settings.
         </p>
 
         <form className="mt-6 flex flex-wrap items-end gap-3 text-sm">
@@ -55,14 +55,6 @@ export default async function LocalNewsPage({ searchParams }: { searchParams: Pr
             <select name="topic" defaultValue={topic ?? ""} className={select}>
               <option value="">All topics</option>
               {NEWS_TOPICS.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="text-slate">From</span>
-            <select name="medium" defaultValue={medium ?? ""} className={select}>
-              <option value="">News and social</option>
-              <option value="news">News only</option>
-              <option value="social">Social only</option>
             </select>
           </label>
           <div className="flex flex-col gap-1.5 py-0.5">
@@ -88,11 +80,11 @@ export default async function LocalNewsPage({ searchParams }: { searchParams: Pr
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate">
                       {isNew && <span className="rounded bg-brand-red px-1.5 py-px font-semibold text-white">New</span>}
-                      {s.medium === "social" && <span className="rounded border border-st-new px-1.5 py-px text-st-new">Social</span>}
                       {s.favorite && <span className="text-amber-500" aria-label="Favorite">★</span>}
                       {s.place && <><span>{s.place}</span><span aria-hidden="true">·</span></>}
                       {s.outlet && <><span>{s.outlet}</span><span aria-hidden="true">·</span></>}
                       <span>{fmtDay(when)}</span>
+                      {s.foundVia && <><span aria-hidden="true">·</span><span>found via {s.foundVia.replace(/ on (Reddit|Bluesky)$/, "")}</span></>}
                     </p>
                     <p className="mt-1 font-serif text-[17px] leading-snug">
                       <a href={s.url} target="_blank" rel="noreferrer" className="hover:underline">{s.title}</a>

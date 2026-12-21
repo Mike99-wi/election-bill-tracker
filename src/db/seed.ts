@@ -71,3 +71,14 @@ export async function seedNewsFeedsIfEmpty(db: DB): Promise<boolean> {
   await db.insert(newsFeeds).values(startingNewsFeeds());
   return true;
 }
+
+import { newsOutlets } from "./schema";
+import { STARTING_OUTLETS } from "@/lib/news/outlets";
+
+/** Adds the starting list of reputable outlets only if none exist yet, so edits in Settings stick. */
+export async function seedNewsOutletsIfEmpty(db: DB): Promise<boolean> {
+  const [{ n }] = await db.select({ n: count() }).from(newsOutlets);
+  if (n > 0) return false;
+  await db.insert(newsOutlets).values(STARTING_OUTLETS).onConflictDoNothing();
+  return true;
+}
