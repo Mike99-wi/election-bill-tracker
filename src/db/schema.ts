@@ -225,3 +225,44 @@ export const notices = pgTable(
 
 export type NoticeSource = typeof noticeSources.$inferSelect;
 export type Notice = typeof notices.$inferSelect;
+
+// ---- Local news (free news feeds and social posts about election administration) ----
+
+/** google: Google News search · bing: Bing News search · rss: any RSS/Atom feed · reddit: subreddit search · bluesky: post search */
+export const newsFeeds = pgTable("news_feeds", {
+  id: serial("id").primaryKey(),
+  state: text("state").notNull(),
+  /** County or city the feed is about; null for statewide. */
+  place: text("place"),
+  kind: text("kind").notNull(),
+  /** Search words for google, bing, reddit and bluesky; the feed address for rss. reddit: "subreddit|words". */
+  query: text("query").notNull(),
+  active: boolean("active").notNull().default(true),
+  lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  lastFound: integer("last_found"),
+});
+
+export const newsItems = pgTable("news_items", {
+  id: serial("id").primaryKey(),
+  feedId: integer("feed_id").references(() => newsFeeds.id, { onDelete: "set null" }),
+  /** Lowercased headline and outlet without punctuation: the same story from two feeds is stored once. */
+  dedupeKey: text("dedupe_key").notNull().unique(),
+  url: text("url").notNull(),
+  title: text("title").notNull(),
+  outlet: text("outlet"),
+  snippet: text("snippet"),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  state: text("state").notNull(),
+  place: text("place"),
+  /** news or social */
+  medium: text("medium").notNull().default("news"),
+  topics: text("topics").array().notNull().default([]),
+  matchedTerms: text("matched_terms").array().notNull().default([]),
+  hidden: boolean("hidden").notNull().default(false),
+  favorite: boolean("favorite").notNull().default(false),
+  firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type NewsFeed = typeof newsFeeds.$inferSelect;
+export type NewsItem = typeof newsItems.$inferSelect;

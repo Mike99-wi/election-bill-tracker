@@ -261,3 +261,45 @@ export async function removeBillPageAction(fd: FormData) {
   await removeBillPage(getDb(), Number(fd.get("id")));
   revalidatePath("/settings");
 }
+
+export async function addNewsFeedAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAdmin();
+  try {
+    const { addNewsFeed } = await import("@/lib/settings/sources");
+    await addNewsFeed(getDb(), { state: String(fd.get("state") ?? ""), place: String(fd.get("place") ?? ""), kind: String(fd.get("kind") ?? ""), query: String(fd.get("query") ?? "") });
+    return done("Added. Click Check on its row to read it now, or it's read with the daily check.");
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function toggleNewsFeedAction(fd: FormData) {
+  await requireAdmin();
+  const { setNewsFeedActive } = await import("@/lib/settings/sources");
+  await setNewsFeedActive(getDb(), Number(fd.get("id")), fd.get("active") === "true");
+  revalidatePath("/settings");
+}
+
+export async function removeNewsFeedAction(fd: FormData) {
+  await requireAdmin();
+  const { removeNewsFeed } = await import("@/lib/settings/sources");
+  await removeNewsFeed(getDb(), Number(fd.get("id")));
+  revalidatePath("/settings");
+}
+
+export async function checkNewsNowAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const { runNewsCheck } = await import("@/lib/news/run");
+  const { readFeed } = await import("@/lib/news/fetchers");
+  const id = Number(fd.get("feedId"));
+  try {
+    const r = await runNewsCheck({ db: getDb(), read: (feed) => readFeed(feed), feedIds: id ? [id] : undefined });
+    revalidatePath("/news");
+    const parts = [`Read ${r.checked} feed${r.checked === 1 ? "" : "s"}, ${r.added} new ${r.added === 1 ? "story" : "stories"}.`];
+    if (r.failed.length) parts.push(`${r.failed.length} failed: ${r.failed.slice(0, 3).map((f) => `${f.feed}: ${f.error}`).join("; ")}`);
+    if (r.skipped) parts.push(`${r.skipped} left for the next run (time limit).`);
+    return done(parts.join(" "));
+  } catch (e) {
+    return fail(e);
+  }
+}

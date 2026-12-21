@@ -169,6 +169,13 @@
       "when": 1797700316515,
       "tag": "0023_bill_actions_favorites",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797820257609,
+      "tag": "0024_local_news",
+      "breakpoints": true
     }
   ]
 }

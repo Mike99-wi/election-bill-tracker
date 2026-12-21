@@ -100,3 +100,31 @@ export async function setBillPageActive(db: DB, id: number, active: boolean) {
 export async function removeBillPage(db: DB, id: number) {
   await db.delete(billPages).where(eq(billPages.id, id));
 }
+
+import { newsFeeds } from "@/db/schema";
+import { NEWS_KINDS, type NewsKind } from "@/lib/news/sources";
+
+export async function addNewsFeed(db: DB, f: { state: string; place: string; kind: string; query: string }) {
+  if (!(JURISDICTIONS as readonly string[]).includes(f.state)) throw new Error("Pick a state.");
+  if (!NEWS_KINDS.some((k) => k.key === f.kind)) throw new Error("Pick a feed type.");
+  const query = f.query.trim();
+  if (!query) throw new Error("Enter search words or a feed address.");
+  if (f.kind === "rss") {
+    try {
+      const u = new URL(query);
+      if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error();
+    } catch {
+      throw new Error("Enter the feed's full web address, starting with https://");
+    }
+  }
+  if (f.kind === "reddit" && !/^[A-Za-z0-9_]+\|.+/.test(query)) throw new Error("For Reddit, enter subreddit|search words, e.g. wisconsin|election OR ballot");
+  await db.insert(newsFeeds).values({ state: f.state, place: f.place.trim() || null, kind: f.kind as NewsKind, query });
+}
+
+export async function setNewsFeedActive(db: DB, id: number, active: boolean) {
+  await db.update(newsFeeds).set({ active }).where(eq(newsFeeds.id, id));
+}
+
+export async function removeNewsFeed(db: DB, id: number) {
+  await db.delete(newsFeeds).where(eq(newsFeeds.id, id));
+}

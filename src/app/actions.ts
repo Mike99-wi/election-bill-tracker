@@ -57,3 +57,15 @@ export async function toggleNoticeHidden(formData: FormData) {
   }
   revalidatePath("/notices");
 }
+
+export async function toggleNewsHidden(formData: FormData) {
+  const { setNewsHidden } = await import("@/lib/news/query");
+  await setNewsHidden(getDb(), Number(formData.get("id")), formData.get("hide") === "true");
+  revalidatePath("/news");
+}
+
+export async function toggleNewsFavorite(formData: FormData) {
+  const { setNewsFavorite } = await import("@/lib/news/query");
+  await setNewsFavorite(getDb(), Number(formData.get("id")), formData.get("favorite") === "true");
+  revalidatePath("/news");
+}

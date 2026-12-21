@@ -1,6 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { filterTerms, ingestRuns, digestRecipients, meetingSources, noticeSources, billPages, backupChecks } from "@/db/schema";
+import { filterTerms, ingestRuns, digestRecipients, meetingSources, noticeSources, billPages, backupChecks, newsFeeds } from "@/db/schema";
+import { NEWS_KINDS } from "@/lib/news/sources";
 import { TARGET_STATES, pageUrl } from "@/lib/backup/pages";
 import { statesNeedingWebsiteBackup } from "@/lib/backup/website";
 import { readsFromFeed, humanPageUrl } from "@/lib/meetings/feeds";
@@ -14,6 +15,7 @@ import {
   signOutAdminAction, ingestNowAction, addSourceAction, toggleSourceAction, removeSourceAction, checkMeetingsNowAction,
   addNoticeSourceAction, toggleNoticeSourceAction, removeNoticeSourceAction, checkNoticesNowAction, sendTestEmailAction,
   runBackupsNowAction, setSourceBackupAction, addBillPageAction, toggleBillPageAction, removeBillPageAction,
+  addNewsFeedAction, toggleNewsFeedAction, removeNewsFeedAction, checkNewsNowAction,
 } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -46,7 +48,7 @@ export default async function SettingsPage() {
   const mailOn = isMailConfigured();
   const meetingsOn = Boolean(process.env.FIRECRAWL_API_KEY);
   const legiscanOn = Boolean(process.env.LEGISCAN_API_KEY);
-  const [terms, recipients, runs, sources, noticePages, legPages, legiscanChecks, statesDown] = await Promise.all([
+  const [terms, recipients, runs, sources, noticePages, legPages, legiscanChecks, statesDown, feeds] = await Promise.all([
     db.select().from(filterTerms).orderBy(filterTerms.term),
     db.select().from(digestRecipients).orderBy(digestRecipients.email),
     db.select().from(ingestRuns).orderBy(desc(ingestRuns.startedAt)).limit(20),
@@ -55,6 +57,7 @@ export default async function SettingsPage() {
     db.select().from(billPages).orderBy(billPages.state, billPages.name),
     db.select().from(backupChecks).where(eq(backupChecks.source, "legiscan")),
     statesNeedingWebsiteBackup(db, currentTime()),
+    db.select().from(newsFeeds).orderBy(newsFeeds.state, newsFeeds.place, newsFeeds.kind),
   ]);
   const { legiscanOk, legiscanErrors, lastLegiscan } = legiscanStatus(legiscanChecks);
 
@@ -354,6 +357,62 @@ export default async function SettingsPage() {
             <input name="name" required placeholder="Page name" aria-label="Page name" className={input} />
             <input name="url" required placeholder="https://… bill list" aria-label="Legislature page address" className={`${input} min-w-64 flex-1`} />
           </ResultForm>
+        </section>
+        <section id="news" className="mt-12">
+          <h2 className="font-serif text-xl font-semibold">Local News feeds</h2>
+          <p className="mt-1 max-w-2xl text-sm text-slate">
+            Free news searches, local feeds and social searches read once a day for the Local News page. Stories are kept only when they&apos;re about election administration, and results coverage is left out.
+            {!(process.env.BLUESKY_HANDLE && process.env.BLUESKY_APP_PASSWORD) && <> Bluesky search needs a free login: add <code>BLUESKY_HANDLE</code> and <code>BLUESKY_APP_PASSWORD</code> (an app password from Bluesky&apos;s settings) in Vercel.</>}
+          </p>
+          <ResultForm action={checkNewsNowAction} button="Check all feeds now" pendingLabel="Reading…" className="mt-3" />
+          <table className="mt-4 w-full text-sm">
+            <thead className="text-left text-slate">
+              <tr className="border-b border-rule"><th className="py-2 font-normal">Feed</th><th className="font-normal">Last read</th><th className="font-normal">New stories</th><th className="font-normal">Problem</th><th /></tr>
+            </thead>
+            <tbody>
+              {feeds.map((f) => (
+                <tr key={f.id} className={`border-b border-rule align-top ${f.active ? "" : "text-slate"}`}>
+                  <td className="py-2 pr-3">
+                    <span className="block text-xs text-slate">{f.place ? `${f.place}, ` : ""}{f.state} · {NEWS_KINDS.find((k) => k.key === f.kind)?.label ?? f.kind}</span>
+                    <span className="break-all">{f.query}</span>
+                  </td>
+                  <td className="pr-3 whitespace-nowrap">{f.lastCheckedAt ? fmt(f.lastCheckedAt) : "Not yet"}</td>
+                  <td className="pr-3">{f.lastFound ?? "–"}</td>
+                  <td className="pr-3 text-red-800">{f.lastError ?? ""}</td>
+                  <td className="py-2">
+                    <div className="flex items-start justify-end gap-3 whitespace-nowrap">
+                      <ResultForm action={checkNewsNowAction} button="Check" pendingLabel="…" className="justify-end">
+                        <input type="hidden" name="feedId" value={f.id} />
+                      </ResultForm>
+                      <form action={toggleNewsFeedAction} className="py-1.5">
+                        <input type="hidden" name="id" value={f.id} />
+                        <input type="hidden" name="active" value={String(!f.active)} />
+                        <button className="text-slate hover:text-ink">{f.active ? "Pause" : "Resume"}</button>
+                      </form>
+                      <form action={removeNewsFeedAction} className="py-1.5">
+                        <input type="hidden" name="id" value={f.id} />
+                        <button className="text-slate hover:text-red-700">Remove</button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <ResultForm action={addNewsFeedAction} button="Add feed" className="mt-4 max-w-4xl">
+            <select name="state" required aria-label="State" className={input} defaultValue="">
+              <option value="" disabled>State</option>
+              {JURISDICTIONS.map((j) => <option key={j} value={j}>{j}</option>)}
+            </select>
+            <input name="place" placeholder="County or city (optional)" aria-label="County or city" className={input} />
+            <select name="kind" required aria-label="Feed type" className={input} defaultValue="google">
+              {NEWS_KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+            </select>
+            <input name="query" required placeholder="Search words, feed address, or subreddit|words" aria-label="Search words or feed address" className={`${input} min-w-64 flex-1`} />
+          </ResultForm>
+          <ul className="mt-2 max-w-2xl list-disc pl-5 text-xs text-slate">
+            {NEWS_KINDS.map((k) => <li key={k.key}><span className="font-medium">{k.label}:</span> {k.help}</li>)}
+          </ul>
         </section>
       </main>
     </>

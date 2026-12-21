@@ -60,3 +60,14 @@ export async function seedBillPagesIfEmpty(db: DB): Promise<boolean> {
   await db.insert(billPages).values(STARTING_BILL_PAGES);
   return true;
 }
+
+import { newsFeeds } from "./schema";
+import { startingNewsFeeds } from "@/lib/news/sources";
+
+/** Adds the starting Local News feeds only if none exist yet, so edits made in Settings stick. */
+export async function seedNewsFeedsIfEmpty(db: DB): Promise<boolean> {
+  const [{ n }] = await db.select({ n: count() }).from(newsFeeds);
+  if (n > 0) return false;
+  await db.insert(newsFeeds).values(startingNewsFeeds());
+  return true;
+}

@@ -1,0 +1,89 @@
+import { describe, it, expect } from "vitest";
+import { parseFeed } from "@/lib/news/feed";
+import { classifyStory, isResultsStory } from "@/lib/news/match";
+import { runNewsCheck } from "@/lib/news/run";
+import { feedUrl } from "@/lib/news/fetchers";
+import { listNews } from "@/lib/news/query";
+import { createTestDb } from "../helpers/testDb";
+import { newsFeeds, newsItems } from "@/db/schema";
+
+const GOOGLE = `<?xml version="1.0"?><rss><channel>
+<item><title>Washoe County registrar hires 200 poll workers for spring - Reno Gazette Journal</title>
+<link>https://news.google.com/rss/articles/abc</link><pubDate>Fri, 18 Dec 2026 15:00:00 GMT</pubDate>
+<description>&lt;a href="x"&gt;Washoe County registrar hires 200 poll workers for spring&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;Reno Gazette Journal&lt;/font&gt;</description>
+<source url="https://www.rgj.com">Reno Gazette Journal</source></item>
+<item><title><![CDATA[Smith wins county commission race - Daily Example]]></title><link>https://news.google.com/rss/articles/def</link>
+<pubDate>Fri, 18 Dec 2026 15:00:00 GMT</pubDate><source url="x">Daily Example</source></item>
+</channel></rss>`;
+
+const BING = `<rss><channel><item><title>Clerk explains new absentee ballot drop boxes</title>
+<link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;aid=&amp;tid=1&amp;url=https%3a%2f%2fexample.com%2fstory&amp;c=1</link>
+<description>The Dane County clerk said drop boxes will be emptied daily.</description><pubDate>Sat, 19 Dec 2026 10:00:00 GMT</pubDate>
+<News:Source>Example Journal</News:Source></item></channel></rss>`;
+
+const REDDIT = `<feed><entry><title>Our county clerk is purging the voter rolls?</title><link href="https://www.reddit.com/r/wisconsin/comments/1"/>
+<updated>2026-12-19T10:00:00+00:00</updated><content type="html">&lt;p&gt;Got a letter about list maintenance&lt;/p&gt; submitted by /u/someone</content></entry></feed>`;
+
+describe("feed parsing", () => {
+  it("reads Google News, strips the outlet from the title", () => {
+    const [a] = parseFeed(GOOGLE);
+    expect(a).toMatchObject({ title: "Washoe County registrar hires 200 poll workers for spring", outlet: "Reno Gazette Journal", snippet: null });
+    expect(a.publishedAt?.toISOString()).toBe("2026-12-18T15:00:00.000Z");
+  });
+  it("reads Bing News and unwraps its click link", () => {
+    expect(parseFeed(BING)[0]).toMatchObject({ url: "https://example.com/story", outlet: "Example Journal", snippet: "The Dane County clerk said drop boxes will be emptied daily." });
+  });
+  it("reads Reddit's Atom feed", () => {
+    expect(parseFeed(REDDIT)[0]).toMatchObject({ title: "Our county clerk is purging the voter rolls?", url: "https://www.reddit.com/r/wisconsin/comments/1", snippet: "Got a letter about list maintenance" });
+  });
+  it("builds search addresses", () => {
+    expect(feedUrl({ kind: "reddit", query: "wisconsin|election OR ballot" })).toContain("/r/wisconsin/search.rss?q=election%20OR%20ballot&restrict_sr=1");
+    expect(feedUrl({ kind: "google", query: "\"Ohio\" clerk" })).toContain("news.google.com/rss/search?q=%22Ohio%22%20clerk%20when%3A14d");
+  });
+});
+
+describe("what counts", () => {
+  it("keeps election administration stories with their topics", () => {
+    expect(classifyStory("Washoe County registrar hires 200 poll workers", null)?.topics).toEqual(expect.arrayContaining(["administration", "officials"]));
+    expect(classifyStory("County board approves new ballot tabulators", null)?.topics).toContain("equipment");
+    expect(classifyStory("Clerk explains new absentee ballot drop boxes", null)?.topics).toContain("voting");
+    expect(classifyStory("Board certifies November election results after canvass", null)?.topics).toContain("canvass");
+  });
+  it("leaves out results and race coverage", () => {
+    expect(isResultsStory("Smith wins county commission race")).toBe(true);
+    expect(isResultsStory("Election results: Jones leads in District 4")).toBe(true);
+    expect(classifyStory("Smith wins county commission race", null)).toBeNull();
+    expect(isResultsStory("Board certifies November election results after canvass")).toBe(false);
+  });
+  it("leaves out stories with no election administration in them", () => {
+    expect(classifyStory("County board approves road budget", null)).toBeNull();
+    expect(classifyStory("Judge sentences man in robbery case", null)).toBeNull();
+  });
+});
+
+describe("runNewsCheck", () => {
+  it("stores matching stories once, skips old ones and records failures", async () => {
+    const db = await createTestDb();
+    const [g] = await db.insert(newsFeeds).values({ state: "Nevada", place: null, kind: "google", query: "Nevada" }).returning();
+    const [b] = await db.insert(newsFeeds).values({ state: "Nevada", place: "Washoe County", kind: "google", query: "Washoe" }).returning();
+    const [bad] = await db.insert(newsFeeds).values({ state: "Nevada", place: null, kind: "reddit", query: "Nevada|vote" }).returning();
+    const now = () => new Date("2026-12-20T12:00:00Z");
+    const old = GOOGLE.replace(/<\/channel>/, `<item><title>Clerk retires after poll worker shortage - Old News</title><link>x</link><pubDate>Mon, 01 Jun 2026 00:00:00 GMT</pubDate></item></channel>`);
+    const r = await runNewsCheck({
+      db, now,
+      read: async (f) => {
+        if (f.id === bad.id) throw new Error("www.reddit.com answered 403");
+        return parseFeed(f.id === g.id ? old : GOOGLE);
+      },
+    });
+    expect(r.added).toBe(1);
+    expect(r.failed).toEqual([{ feed: "Nevada (Reddit)", error: "www.reddit.com answered 403" }]);
+    const items = await db.select().from(newsItems);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ state: "Nevada", place: "Washoe County", medium: "news" });
+    expect(b.id).toBeGreaterThan(0);
+    const { rows, newCount } = await listNews(db, { topic: "officials" }, now());
+    expect(rows).toHaveLength(1);
+    expect(newCount).toBe(1);
+  });
+});

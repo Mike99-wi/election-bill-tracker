@@ -7,7 +7,9 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { getDb } from "./client";
 import { sql } from "drizzle-orm";
 import { rescanBills } from "../lib/ingest/rescan";
-import { seedIfEmpty, seedMeetingSourcesIfEmpty, seedNoticeSourcesIfEmpty, seedBillPagesIfEmpty } from "./seed";
+import { seedIfEmpty, seedMeetingSourcesIfEmpty, seedNoticeSourcesIfEmpty, seedBillPagesIfEmpty, seedNewsFeedsIfEmpty } from "./seed";
+import { runNewsCheck } from "../lib/news/run";
+import { readFeed } from "../lib/news/fetchers";
 
 async function main() {
   if (!process.env.DATABASE_URL) {
@@ -20,6 +22,12 @@ async function main() {
   const sources = await seedMeetingSourcesIfEmpty(db);
   const noticePages = await seedNoticeSourcesIfEmpty(db);
   const billPagesAdded = await seedBillPagesIfEmpty(db);
+  if (await seedNewsFeedsIfEmpty(db)) {
+    // First fill of Local News, so the page isn't empty until the first daily check.
+    const r = await runNewsCheck({ db, read: (feed) => readFeed(feed), budgetMs: 180_000 });
+    console.log(`Local News: ${r.checked} feeds read, ${r.added} stories added, ${r.failed.length} failed.`);
+    for (const f of r.failed) console.log(`  ${f.feed}: ${f.error}`);
+  }
   // One-time: re-apply the bill matching rules of 2026-12-14 (broad words in titles only) to stored bills.
   const task = "rescan-2026-12-14-title-only";
   const done = await db.execute(sql`select 1 from maintenance_tasks where name = ${task}`);
